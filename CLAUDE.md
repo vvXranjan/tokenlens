@@ -1,0 +1,18 @@
+# TokenLens
+
+Agent cost and waste auditor: an OpenAI-compatible proxy plus a dashboard.
+Full context is in docs/HANDOFF.md. Read it before starting any task.
+
+## Rules
+- Never invent benchmark numbers, pricing, or provider limits. Check current docs.
+- Small, working, testable steps. Every module ships with tests.
+- Deterministic checks over LLM judgment.
+- Never store API keys. Store hashes and metadata by default, not full prompts.
+- Push toward the differentiators: agent waste (MCP schema overhead), safe semantic cache, loop detection.
+
+## Layout
+- apps/web: Next.js App Router (dashboard + /api/v1 proxy), deployed on Vercel
+- packages/core: pure TS logic (loop detection, cost, segmenting)
+- evals: Python offline evals
+- inference-lab: Python vLLM benchmarks
+- results: JSON outputs rendered by the app
