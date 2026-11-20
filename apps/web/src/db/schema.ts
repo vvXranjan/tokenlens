@@ -65,7 +65,10 @@ export const runs = pgTable(
       .defaultNow(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
   },
-  (table) => [index("idx_runs_agent_name").on(table.agentName)],
+  (table) => [
+    index("idx_runs_agent_name").on(table.agentName),
+    index("idx_runs_started_at").on(table.startedAt),
+  ],
 );
 
 export const requests = pgTable(
@@ -199,11 +202,9 @@ export const budgets = pgTable(
     runId: uuid("run_id").references(() => runs.id, { onDelete: "cascade" }),
     agentName: text("agent_name"),
     limitMicroUsd: bigint("limit_micro_usd", { mode: "number" }).notNull(),
-    // The one denormalized money counter in this schema: guardrail checks
-    // must be a single-row read before every forwarded call, not a SUM.
-    spentMicroUsd: bigint("spent_micro_usd", { mode: "number" })
-      .notNull()
-      .default(0),
+    // No spent counter here on purpose: live spend is a Redis counter (hot
+    // path) and requests.cost_micro_usd is the source of truth. See
+    // src/db/reconcile.ts.
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

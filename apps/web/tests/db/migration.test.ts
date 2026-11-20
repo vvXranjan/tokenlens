@@ -24,7 +24,6 @@ describe("0000_init_schema.sql", () => {
   it("stores money as bigint, never as a float", () => {
     expect(sql).toMatch(/"cost_micro_usd" bigint/);
     expect(sql).toMatch(/"limit_micro_usd" bigint/);
-    expect(sql).toMatch(/"spent_micro_usd" bigint/);
     expect(sql).not.toMatch(/real|double precision|numeric/i);
   });
 
@@ -66,5 +65,24 @@ describe("0000_init_schema.sql", () => {
     const cascades = [...sql.matchAll(/ON DELETE (\w+)/g)].map((m) => m[1]);
     expect(cascades.length).toBeGreaterThan(0);
     expect(cascades.every((action) => action === "cascade")).toBe(true);
+  });
+});
+
+describe("0001_runs_started_at_drop_spent.sql", () => {
+  const sql1 = readFileSync(
+    fileURLToPath(
+      new URL("../../drizzle/0001_runs_started_at_drop_spent.sql", import.meta.url),
+    ),
+    "utf8",
+  );
+
+  it("indexes runs.started_at for recent-runs queries", () => {
+    expect(sql1).toContain(
+      'CREATE INDEX "idx_runs_started_at" ON "runs" USING btree ("started_at")',
+    );
+  });
+
+  it("drops the denormalized spend counter from budgets", () => {
+    expect(sql1).toContain('ALTER TABLE "budgets" DROP COLUMN "spent_micro_usd"');
   });
 });

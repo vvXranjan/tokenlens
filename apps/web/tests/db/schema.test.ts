@@ -134,11 +134,13 @@ describe("budgets", () => {
     expect(schema.budgetScope.enumValues).toEqual(["run", "agent"]);
   });
 
-  it("stores limits and spend as non-null integer micro-dollar amounts", () => {
+  it("stores the limit as a non-null integer micro-dollar amount", () => {
     const columns = getTableColumns(schema.budgets);
     expect(columns.limitMicroUsd.notNull).toBe(true);
     expect(columns.limitMicroUsd.columnType).toBe("PgBigInt53");
-    expect(columns.spentMicroUsd.notNull).toBe(true);
-    expect(columns.spentMicroUsd.columnType).toBe("PgBigInt53");
+  });
+
+  it("has no spent counter: Redis is the hot counter, requests is the source of truth", () => {
+    expect(getTableColumns(schema.budgets)).not.toHaveProperty("spentMicroUsd");
   });
 });
