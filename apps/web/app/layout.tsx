@@ -15,7 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Link href="/" className="brand">TokenLens</Link>
           <nav>
             <Link href="/">Overview</Link>
-            <Link href="/incidents">Loop incidents</Link>
+            <Link href="/incidents">Incidents</Link>
             <Link href="/approvals">Approvals</Link>
             <Link href="/guardrails">Guardrails</Link>
             <Link href="/cache-lab">Cache lab</Link>

@@ -36,7 +36,8 @@ export default async function OverviewPage() {
           value={t.inputTokens > 0 ? formatPercent(t.cachedInputTokens / t.inputTokens) : "—"}
         />
         <Tile label="Output tokens" value={formatTokens(t.outputTokens)} />
-        <Tile label="Loop incidents" value={t.incidents.toLocaleString("en-US")} />
+        <Tile label="Loop incidents" value={t.loopIncidents.toLocaleString("en-US")} />
+        <Tile label="Guardrail blocks" value={(t.incidents - t.loopIncidents).toLocaleString("en-US")} />
       </div>
       {t.unpriced > 0 && (
         <p className="note">

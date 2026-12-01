@@ -152,4 +152,10 @@ describe("dashboard queries against real Postgres", () => {
     const run = await db.select().from(runs).where(eq(runs.externalRunId, "run-2"));
     expect((await runDetail(run[0]!.id))!.requests).toHaveLength(1);
   });
+
+  it("counts loop incidents separately from guardrail blocks", async () => {
+    await writeTrace(trace({ incident: { type: "loop_detected", detail: {} } }));
+    await writeTrace(trace({ incident: { type: "tool_denied", detail: { deniedTools: ["shell"] } } }));
+    expect(await overviewTotals()).toMatchObject({ incidents: 2, loopIncidents: 1 });
+  });
 });

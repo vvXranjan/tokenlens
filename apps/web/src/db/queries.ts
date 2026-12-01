@@ -14,8 +14,13 @@ export async function overviewTotals() {
     .select({ requests: count(), cost: costSum, inputTokens: inputSum, cachedInputTokens: cachedSum, outputTokens: outputSum, unpriced: unpricedCount })
     .from(requests);
   const [run] = await db.select({ runs: count() }).from(runs);
-  const [inc] = await db.select({ incidents: count() }).from(incidents);
-  return { ...req!, runs: run!.runs, incidents: inc!.incidents };
+  const [inc] = await db
+    .select({
+      incidents: count(),
+      loopIncidents: sql<number>`count(*) filter (where ${incidents.type} = 'loop_detected')`.mapWith(Number),
+    })
+    .from(incidents);
+  return { ...req!, runs: run!.runs, incidents: inc!.incidents, loopIncidents: inc!.loopIncidents };
 }
 
 export async function costByAgent() {

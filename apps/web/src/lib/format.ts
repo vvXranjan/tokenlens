@@ -51,3 +51,12 @@ export const CACHE_ISSUE_LABELS: Record<string, string> = {
   unexplained_miss: "Cache miss with a matching prefix",
   below_minimum: "Too short to cache",
 };
+
+export const INCIDENT_LABELS: Record<string, string> = {
+  loop_detected: "Loop",
+  budget_exceeded: "Budget",
+  step_limit_exceeded: "Step limit",
+  tool_denied: "Tool denied",
+  approval_required: "Needs approval",
+  secret_detected: "Secret in prompt",
+};

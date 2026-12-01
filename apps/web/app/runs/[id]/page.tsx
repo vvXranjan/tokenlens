@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { runDetail, tryQuery } from "../../../src/db/queries";
 import {
   CACHE_ISSUE_LABELS,
+  INCIDENT_LABELS,
   LEAK_LABELS,
   SEGMENT_LABELS,
   formatDate,
@@ -49,13 +50,14 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
 
       {incidents.length > 0 && (
         <>
-          <h2>Loop incidents</h2>
+          <h2>Incidents</h2>
           {incidents.map((i) => (
             <div className="leak" key={i.id}>
               <div className="head">
-                <span>{formatDate(i.createdAt)}</span>
+                <span>{INCIDENT_LABELS[i.type] ?? i.type}</span>
+                <span className="note">{formatDate(i.createdAt)}</span>
               </div>
-              <IncidentSignals detail={i.detail} />
+              <IncidentSignals detail={i.detail} type={i.type} />
             </div>
           ))}
         </>
