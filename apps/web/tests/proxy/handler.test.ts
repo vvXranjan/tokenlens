@@ -4,8 +4,8 @@ import type { TraceRecord } from "../../src/proxy/trace";
 
 const KEY = "sk-test-secret-key-123";
 const PRICING = {
-  "gpt-test": { inputUsdPerMTok: 1, cachedInputUsdPerMTok: 0.5, outputUsdPerMTok: 2 },
-  "emb-test": { inputUsdPerMTok: 0.5, outputUsdPerMTok: 0 },
+  "gpt-test": { inputUsdPerMTok: 1, cachedInputUsdPerMTok: 0.5, outputUsdPerMTok: 2, source: "https://example.test", checked: "2026-01-01" },
+  "emb-test": { inputUsdPerMTok: 0.5, outputUsdPerMTok: 0, source: "https://example.test", checked: "2026-01-01" },
 };
 
 const sse = (obj: unknown) => `data: ${JSON.stringify(obj)}\n\n`;

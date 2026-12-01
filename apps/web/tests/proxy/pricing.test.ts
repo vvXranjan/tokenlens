@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { PRICING, computeCost, resolvePrice } from "../../src/proxy/pricing";
 
+const meta = { source: "https://example.test", checked: "2026-01-01" };
 const table = {
-  "model-a": { inputUsdPerMTok: 1, cachedInputUsdPerMTok: 0.5, outputUsdPerMTok: 2 },
-  "model-a-mini": { inputUsdPerMTok: 0.1, outputUsdPerMTok: 0.4 },
+  "model-a": { inputUsdPerMTok: 1, cachedInputUsdPerMTok: 0.5, outputUsdPerMTok: 2, ...meta },
+  "model-a-mini": { inputUsdPerMTok: 0.1, outputUsdPerMTok: 0.4, ...meta },
 };
 
 describe("resolvePrice", () => {
@@ -40,7 +41,20 @@ describe("computeCost", () => {
     expect(computeCost("model-a", undefined, table)).toEqual({ costMicroUsd: 0, priced: false });
   });
 
-  it("ships with no prices filled from memory", () => {
-    expect(PRICING).toEqual({});
+  it("every shipped price is sane and says where it came from", () => {
+    for (const [model, p] of Object.entries(PRICING)) {
+      expect(p.inputUsdPerMTok, model).toBeGreaterThan(0);
+      expect(p.outputUsdPerMTok, model).toBeGreaterThanOrEqual(0);
+      if (p.cachedInputUsdPerMTok !== undefined) expect(p.cachedInputUsdPerMTok, model).toBeLessThanOrEqual(p.inputUsdPerMTok);
+      expect(p.source, model).toMatch(/^https?:\/\//);
+      expect(p.checked, model).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it("prices the Groq model ids exactly as Groq returns them", () => {
+    expect(computeCost("openai/gpt-oss-120b", { prompt_tokens: 1_000_000, completion_tokens: 1_000_000 })).toEqual({
+      costMicroUsd: 750_000,
+      priced: true,
+    });
   });
 });

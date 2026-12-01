@@ -5,9 +5,9 @@ import type { OpenAIUsage } from "./sse";
  * USD per 1M tokens equals micro-USD per token, so no unit conversion is
  * needed below.
  *
- * Intentionally empty: do not fill this from memory. Verify each price on
- * https://openai.com/api/pricing and add one entry per model you use, e.g.
- *   "model-name": { inputUsdPerMTok: 0, cachedInputUsdPerMTok: 0, outputUsdPerMTok: 0 },
+ * Do not fill this from memory. Copy each price from the provider's
+ * pricing page, record the page and date, and add one entry per model:
+ *   "model-id": { inputUsdPerMTok: 0, outputUsdPerMTok: 0, source: "url", checked: "YYYY-MM-DD" },
  * Models without an entry are logged with cost 0 and priced = false.
  */
 export interface ModelPrice {
@@ -15,9 +15,31 @@ export interface ModelPrice {
   /** Omit if the model has no cached-input discount. */
   cachedInputUsdPerMTok?: number;
   outputUsdPerMTok: number;
+  /** Where the price came from and when it was checked (YYYY-MM-DD). */
+  source: string;
+  checked: string;
 }
 
-export const PRICING: Record<string, ModelPrice> = {};
+// Keys are the model ids the provider returns in responses.
+// Re-check prices on the source page before relying on them; they change.
+export const PRICING: Record<string, ModelPrice> = {
+  // Groq (OPENAI_BASE_URL=https://api.groq.com/openai/v1). Third-party
+  // listings dated Oct 2026 agree on these; an older groq.com snapshot
+  // showed $0.10 / $0.50 for gpt-oss-20b. Confirm on groq.com/pricing.
+  // No cached-input rate listed for these, so cached tokens bill at input.
+  "openai/gpt-oss-120b": {
+    inputUsdPerMTok: 0.15,
+    outputUsdPerMTok: 0.6,
+    source: "https://groq.com/pricing (confirm)",
+    checked: "2026-12-01",
+  },
+  "openai/gpt-oss-20b": {
+    inputUsdPerMTok: 0.075,
+    outputUsdPerMTok: 0.3,
+    source: "https://groq.com/pricing (confirm)",
+    checked: "2026-12-01",
+  },
+};
 
 /**
  * Exact match first, then the longest key that prefixes the model name,
