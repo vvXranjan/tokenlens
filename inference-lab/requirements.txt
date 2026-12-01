@@ -1,0 +1,4 @@
+# Run on a CUDA GPU machine. Install vLLM per its docs for your CUDA version.
+vllm
+httpx>=0.27
+pytest>=8

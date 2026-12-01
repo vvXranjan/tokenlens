@@ -1,0 +1,11 @@
+{
+  "comment": "vLLM serve configurations to compare. Flags checked against the vLLM docs (Dec 2026); re-check for your vLLM version. {model} and {awq_model} are filled from the command line.",
+  "configs": [
+    { "name": "baseline", "model": "{model}", "args": [] },
+    { "name": "prefix_cache", "model": "{model}", "args": ["--enable-prefix-caching"] },
+    { "name": "kv_fp8", "model": "{model}", "args": ["--kv-cache-dtype", "fp8"] },
+    { "name": "awq", "model": "{awq_model}", "args": ["--quantization", "awq"] },
+    { "name": "spec_ngram", "model": "{model}", "args": ["--speculative-config", "{\"method\": \"ngram\", \"num_speculative_tokens\": 5, \"prompt_lookup_max\": 4}"] },
+    { "name": "awq_kv_fp8", "model": "{awq_model}", "args": ["--quantization", "awq", "--kv-cache-dtype", "fp8"] }
+  ]
+}

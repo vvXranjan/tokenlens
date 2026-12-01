@@ -20,6 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/guardrails">Guardrails</Link>
             <Link href="/cache-lab">Cache lab</Link>
             <Link href="/rag">RAG</Link>
+            <Link href="/inference-lab">Inference lab</Link>
           </nav>
         </header>
         <main className="page">{children}</main>
