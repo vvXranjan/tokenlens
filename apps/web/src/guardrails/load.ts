@@ -6,7 +6,7 @@ import {
 } from "@tokenlens/core";
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { getDb } from "../db/client";
-import { approvals, budgets, guardrailPolicies, requests, runs } from "../db/schema";
+import { budgets, guardrailPolicies, requests, runs } from "../db/schema";
 import { periodStart } from "./period";
 
 export interface GuardrailInput {
@@ -55,13 +55,17 @@ async function loadConfig(agentName: string, now: number): Promise<Config> {
 }
 
 async function loadRunState(externalRunId: string) {
-  const db = getDb();
-  const [row] = await db
+  // Correlated subqueries use explicit aliases: Drizzle renders column
+  // references inside sql`` without table names, so "run_id" = "id" would
+  // bind both sides to the inner table and always count 0.
+  const [row] = await getDb()
     .select({
-      spent: sql<number>`coalesce((select sum(${requests.costMicroUsd}) from ${requests} where ${requests.runId} = ${runs.id}), 0)`.mapWith(Number),
-      steps: sql<number>`(select count(*) from ${requests} where ${requests.runId} = ${runs.id} and ${requests.status} in ('ok', 'error'))`.mapWith(Number),
-      approval: sql<string | null>`(select ${approvals.status} from ${approvals} where ${approvals.runId} = ${runs.id})`,
-      runBudget: sql<number | null>`(select ${budgets.limitMicroUsd} from ${budgets} where ${budgets.scope} = 'run' and ${budgets.runId} = ${runs.id})`,
+      spent: sql<number>`coalesce((select sum(r.cost_micro_usd) from requests r where r.run_id = runs.id), 0)`.mapWith(Number),
+      steps: sql<number>`(select count(*) from requests r where r.run_id = runs.id and r.status in ('ok', 'error'))`.mapWith(Number),
+      approval: sql<string | null>`(select a.status from approvals a where a.run_id = runs.id)`,
+      runBudget: sql<number | null>`(select b.limit_micro_usd from budgets b where b.scope = 'run' and b.run_id = runs.id)`.mapWith(
+        (v) => (v === null ? null : Number(v)),
+      ),
     })
     .from(runs)
     .where(eq(runs.externalRunId, externalRunId));

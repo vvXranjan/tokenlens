@@ -3,8 +3,15 @@ import { Pool } from "pg";
 import * as schema from "./schema";
 
 let pool: Pool | undefined;
+let testDb: ReturnType<typeof drizzle<typeof schema>> | undefined;
+
+/** Tests only: route getDb() to an in-process database (pglite). */
+export function setDbForTesting(db: unknown): void {
+  testDb = db as typeof testDb;
+}
 
 export function getDb() {
+  if (testDb) return testDb;
   if (!pool) {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) {
