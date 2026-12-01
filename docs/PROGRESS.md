@@ -3,13 +3,13 @@
 Single place for what is built, what is measured, and what is left.
 Update it whenever something changes status. Last updated: **2026-12-01**.
 
-## Overall: ~75%
+## Overall: ~78%
 
 | Part | Weight | Score | Contribution |
 |---|---|---|---|
 | A. Build (product features from the handoff plan) | 50% | 14.5 / 15 = 97% | 48% |
-| B. Proof (the "10/10" success criteria) | 50% | 4.25 / 8 = 53% | 27% |
-| **Total** | | | **~75%** |
+| B. Proof (the "10/10" success criteria) | 50% | 4.75 / 8 = 59% | 30% |
+| **Total** | | | **~78%** |
 
 How it is scored: each item is 1 (done), 0.5 (partly done) or 0.25 (only
 prepared, e.g. a draft or a harness with no results yet). Build and proof
@@ -51,7 +51,7 @@ real agent runs, and people.
 | 1 | Tests | ✅ 1 | 270 tests: 148 web (incl. pglite integration), 98 core, 24 Python |
 | 2 | CI | ✅ 1 | Green on first push (run #1, 42 s): [Actions](https://github.com/vvXranjan/tokenlens/actions) |
 | 3 | README + who it's for | ✅ 1 | `README.md` |
-| 4 | Live demo link | 🟡 0.25 | Deploy-ready (`docs/DEPLOY.md`, demo mode); needs Vercel deploy |
+| 4 | Live demo link | 🟡 0.75 | Own instance live on Vercel (password-protected dashboard, public API); a public read-only demo link (`DEMO_READONLY=1`) is still to do |
 | 5 | 60-second video | 🟡 0.25 | Script in `docs/LAUNCH.md`; needs recording with real runs |
 | 6 | Benchmark table with real numbers | 🟡 0.5 | Semantic cache sweep done (`results/semantic-cache-sweep.json`); inference lab (GPU) still to run |
 | 7 | 3–5 real users + feedback | ❌ 0 | Plan + questions in `docs/LAUNCH.md` |
@@ -71,6 +71,7 @@ real agent runs, and people.
 | 2026-12-01 | Week 5: secret detector, RAG eval, inference lab harness; CI, README, deploy guide, demo mode |
 | 2026-12-01 | Public repo github.com/vvXranjan/tokenlens; CI green on first run; Groq-style `x_groq.usage` supported |
 | 2026-12-01 | First real call through TokenLens (Groq, openai/gpt-oss-20b): 78 input, 186 output tokens, 170 of them reasoning (91%) for a 5-word answer; cost $0.000062. Reasoning share added to the dashboard |
+| 2026-12-01 | Deployed to Vercel (US East, next to Neon); live API verified with a real Groq call |
 | 2026-12-01 | Semantic cache sweep run on Mac: no safe threshold with all-MiniLM-L6-v2 |
 | 2026-12-01 | UI: parallel queries (one DB round trip per page), loading placeholders, daily input-token chart (fresh vs cached), grouped nav with active page |
 
@@ -81,7 +82,7 @@ real agent runs, and people.
 | 1 | ~~Push to GitHub, confirm CI is green~~ ✅ done 2026-12-01 | You | B2 → 1 |
 | 2 | Fill `pricing.ts` with verified prices for your models | You | makes costs, budgets, approvals real |
 | 3 | ~~Run the semantic cache sweep~~ ✅ done 2026-12-01 | You | B6 → 0.5 |
-| 4 | Deploy own instance + read-only demo to Vercel | You (+ me for fixes) | B4 → 1 |
+| 4 | ~~Deploy own instance~~ ✅ 2026-12-01; public read-only demo still to do | You (+ me for fixes) | B4 → 1 |
 | 5 | Run one of your agents (orchestrator / incident engine) through the proxy; record its traces as the demo data | You + me | A13 → 1 |
 | 6 | Inference lab on a free GPU (Colab/Kaggle) | You | B6 → 1 |
 | 7 | Record the video, publish the write-up with real numbers | You | B5, B8 → 1 |
@@ -94,7 +95,8 @@ Deploying (step 4) takes the total to about **78–80%**.
 
 | Date | What | Result | Source |
 |---|---|---|---|
-| 2026-12-01 | One call, Groq `openai/gpt-oss-20b`, "Say hi in 5 words." | 186 output tokens, 170 reasoning (91%); $0.000062 at listed prices | run `groq-test-1` |
+| 2026-12-01 | One call, Groq `openai/gpt-oss-20b`, "Say hi in 5 words." | 186 output tokens, 170 reasoning (91%); $0.000062 at listed prices | run `groq-test-1` (local) |
+| 2026-12-01 | Same prompt through the live Vercel deployment | 169 output tokens, 153 reasoning (91%) | run `vercel-test-1` (production) |
 | 2026-12-01 | Semantic cache sweep, `all-MiniLM-L6-v2`, 100 hand-labeled pairs (50 repeats, 50 near-misses) | No safe threshold. At 0.90: 20/50 repeats served, 22/50 near-misses answered wrongly; at 0.95: 11/50 vs 15/50; at 0.99: 3/50 vs 6/50 (67% of cache answers wrong). Median similarity 0.88 repeats vs 0.87 near-misses. Direction swaps ("USD to EUR" vs "EUR to USD") score 0.99+ | `results/semantic-cache-sweep.json` |
 | 2026-12-01 | Same sweep, `BAAI/bge-small-en-v1.5` | Also no safe threshold. Best at 0.95: 18/50 repeats served vs 14/50 near-misses wrong (44% of cache answers wrong); median 0.93 vs 0.92 | `results/semantic-cache-sweep-bge.json` |
 

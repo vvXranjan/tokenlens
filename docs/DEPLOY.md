@@ -24,19 +24,25 @@ Two kinds of deployment:
    | `DATABASE_URL_UNPOOLED` | Neon direct connection string (migrations only) |
    | `DASHBOARD_PASSWORD` | a long random password (own instance) |
    | `DEMO_READONLY` | `1` for the public demo only |
+   | `OPENAI_BASE_URL` | provider base URL if not OpenAI, e.g. `https://api.groq.com/openai/v1` |
    | `LOOP_GUARD`, `SECRET_GUARD`, `GUARDRAILS_FAIL_MODE` | optional, see `.env.example` |
    | `SEMANTIC_CACHE_THRESHOLD` | optional; only after running the Cache lab experiment |
 
-4. Run migrations against that database from your machine (Vercel builds do
+4. **Turn off Vercel's own login**: Project → Settings → Deployment
+   Protection → Vercel Authentication → Disabled. Otherwise every API call
+   gets `401 Protected deployment` (your browser only gets through because
+   you are signed in to Vercel). TokenLens protects itself: the dashboard
+   with `DASHBOARD_PASSWORD`, the API with the caller's provider key.
+5. Run migrations against that database from your machine (Vercel builds do
    not run them):
 
    ```bash
    cd apps/web && npm run db:migrate
    ```
 
-5. For the demo: `npm run demo:seed` against the demo database, then deploy
+6. For the demo: `npm run demo:seed` against the demo database, then deploy
    with `DEMO_READONLY=1`.
-6. Function region: keep the Vercel function region close to the Neon
+7. Function region: keep the Vercel function region close to the Neon
    region (both US East by default). Check Settings → Functions.
 
 ## Check after deploying
