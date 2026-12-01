@@ -34,6 +34,16 @@ python evals/semantic_cache/sweep.py            # free, local model
 Output: `results/semantic-cache-sweep.json`, shown on the dashboard's
 **Cache lab** page. Commit it with the model name in the message.
 
+## Results
+
+| Date | Embedding model | Result |
+|---|---|---|
+| 2026-12-01 | all-MiniLM-L6-v2 | No safe threshold: near-misses score as high as true repeats (median 0.87 vs 0.88). At 0.95: 11/50 repeats served, 15/50 near-misses answered wrongly. Worst: direction swaps and negation. |
+
+Note: with 50 near-misses, even 0 false hits has a 95% upper bound of
+about 7%, so a 5% limit needs at least ~75 near-miss pairs to ever pass.
+Here the model fails well before that limit matters.
+
 ## Reading the result
 
 - **Repeat hit rate**: share of true repeats served from cache, i.e. calls saved.
