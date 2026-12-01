@@ -21,6 +21,10 @@ const GROUPS: { label: string; links: { href: string; text: string }[] }[] = [
       { href: "/inference-lab", text: "Inference lab" },
     ],
   },
+  {
+    label: "Project",
+    links: [{ href: "/about", text: "About" }],
+  },
 ];
 
 export function isActive(pathname: string, href: string): boolean {

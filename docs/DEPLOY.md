@@ -24,6 +24,8 @@ Two kinds of deployment:
    | `DATABASE_URL_UNPOOLED` | Neon direct connection string (migrations only) |
    | `DASHBOARD_PASSWORD` | a long random password (own instance) |
    | `DEMO_READONLY` | `1` for the public demo only |
+| `DEMO_URL` | optional, own instance: the demo's URL, linked from `/about` |
+| `DATABASE_POOL_MAX` | optional: connections per function instance (default 10) |
    | `OPENAI_BASE_URL` | provider base URL if not OpenAI, e.g. `https://api.groq.com/openai/v1` |
    | `LOOP_GUARD`, `SECRET_GUARD`, `GUARDRAILS_FAIL_MODE` | optional, see `.env.example` |
    | `SEMANTIC_CACHE_THRESHOLD` | optional; only after running the Cache lab experiment |
@@ -40,10 +42,41 @@ Two kinds of deployment:
    cd apps/web && npm run db:migrate
    ```
 
-6. For the demo: `npm run demo:seed` against the demo database, then deploy
-   with `DEMO_READONLY=1`.
+6. For the demo, see "Public demo for recruiters" below.
 7. Function region: keep the Vercel function region close to the Neon
    region (both US East by default). Check Settings → Functions.
+
+## Public demo for recruiters
+
+A second Vercel project from the same repo, over its own database, with no
+password and nothing writable. About 10 minutes.
+
+1. **Neon**: in your project, Branches → **Create branch** named `demo`
+   (from `main`, or empty). Copy its pooled and direct connection strings.
+   Never paste them into chat or screenshots.
+2. **Migrate and seed it** from your Mac. Shell variables win over
+   `.env.local`, so your main database is not touched:
+
+   ```bash
+   cd apps/web
+   read -s DEMO_DB && export DEMO_DB          # paste the pooled URL, Enter
+   read -s DEMO_DB_DIRECT && export DEMO_DB_DIRECT   # paste the direct URL, Enter
+   DATABASE_URL_UNPOOLED="$DEMO_DB_DIRECT" npm run db:migrate
+   DATABASE_URL="$DEMO_DB" npm run demo:seed
+   ```
+
+3. **Vercel**: Add New Project → import the same repo again → name it e.g.
+   `tokenlens-demo` → Root Directory `apps/web`. Environment variables:
+   `DATABASE_URL` = demo pooled URL, `DEMO_READONLY` = `1`. No password, no
+   provider settings.
+4. Deployment Protection → Vercel Authentication → **Disabled** (same as
+   above), or recruiters get a Vercel login page.
+5. Check it: `BASE_URL=https://tokenlens-demo.vercel.app npm run smoke:live -w apps/web`
+6. Optional: on your own instance set `DEMO_URL` to the demo link, so its
+   `/about` page links there.
+
+Put the demo's `/about` URL on the resume: it explains the project first,
+then links to the dashboard.
 
 ## Check after deploying
 
@@ -51,6 +84,17 @@ Two kinds of deployment:
 - `curl -X POST https://<app>/api/v1/chat/completions -d '{}'` returns
   `missing_api_key` (own instance) or `demo_read_only` (demo).
 - One real call with your key appears on the overview within seconds.
+
+Or run all of these at once from your Mac (the key stays out of shell history):
+
+```bash
+read -s SMOKE_API_KEY && export SMOKE_API_KEY    # your Groq key, Enter
+read -s DASHBOARD_PASSWORD && export DASHBOARD_PASSWORD
+BASE_URL=https://<app>.vercel.app npm run smoke:live -w apps/web
+```
+
+It prints PASS or FAIL per check. With a key it sends one tiny real call
+and one looping call that the loop guard blocks before the provider.
 
 Vercel limits (function duration, body size) change; check the current
 Vercel docs. With Fluid compute the default and Hobby maximum function

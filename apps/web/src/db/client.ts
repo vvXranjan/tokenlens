@@ -19,7 +19,10 @@ export function getDb() {
     }
     // pg ignores channel_binding=require in the URL; this flag makes it use
     // SCRAM-SHA-256-PLUS when the server offers it (Neon does).
-    pool = new Pool({ connectionString, enableChannelBinding: true });
+    // DATABASE_POOL_MAX caps connections per instance (pg's default is 10).
+    // Small values suit serverless; the e2e suite uses 1.
+    const max = Number(process.env.DATABASE_POOL_MAX) || undefined;
+    pool = new Pool({ connectionString, enableChannelBinding: true, max });
   }
   return drizzle(pool, { schema });
 }

@@ -48,10 +48,10 @@ real agent runs, and people.
 
 | # | Criterion | Status | What's needed |
 |---|---|---|---|
-| 1 | Tests | ✅ 1 | 270 tests: 148 web (incl. pglite integration), 98 core, 24 Python |
+| 1 | Tests | ✅ 1 | ~300 tests: 158 web (incl. pglite integration and stream stress), 98 core, 24 Python, 19 end-to-end against the production build |
 | 2 | CI | ✅ 1 | Green on first push (run #1, 42 s): [Actions](https://github.com/vvXranjan/tokenlens/actions) |
 | 3 | README + who it's for | ✅ 1 | `README.md` |
-| 4 | Live demo link | 🟡 0.75 | Own instance live on Vercel (password-protected dashboard, public API); a public read-only demo link (`DEMO_READONLY=1`) is still to do |
+| 4 | Live demo link | 🟡 0.75 | Own instance live on Vercel. Public `/about` page ready; the read-only demo project (`docs/DEPLOY.md`, "Public demo for recruiters") still needs creating in Vercel |
 | 5 | 60-second video | 🟡 0.25 | Script in `docs/LAUNCH.md`; needs recording with real runs |
 | 6 | Benchmark table with real numbers | 🟡 0.5 | Semantic cache sweep done (`results/semantic-cache-sweep.json`); inference lab (GPU) still to run |
 | 7 | 3–5 real users + feedback | ❌ 0 | Plan + questions in `docs/LAUNCH.md` |
@@ -71,6 +71,7 @@ real agent runs, and people.
 | 2026-12-01 | Week 5: secret detector, RAG eval, inference lab harness; CI, README, deploy guide, demo mode |
 | 2026-12-01 | Public repo github.com/vvXranjan/tokenlens; CI green on first run; Groq-style `x_groq.usage` supported |
 | 2026-12-01 | First real call through TokenLens (Groq, openai/gpt-oss-20b): 78 input, 186 output tokens, 170 of them reasoning (91%) for a 5-word answer; cost $0.000062. Reasoning share added to the dashboard |
+| 2026-12-01 | Regression pass: end-to-end suite (production build + Postgres wire protocol + fake provider, 19 tests), stream stress tests (~900 random chunkings), live smoke script. Fixed: error logs dropped the database's real reason; added `DATABASE_POOL_MAX`. Public `/about` page for recruiters |
 | 2026-12-01 | Deployed to Vercel (US East, next to Neon); live API verified with a real Groq call |
 | 2026-12-01 | Semantic cache sweep run on Mac: no safe threshold with all-MiniLM-L6-v2 |
 | 2026-12-01 | UI: parallel queries (one DB round trip per page), loading placeholders, daily input-token chart (fresh vs cached), grouped nav with active page |
@@ -122,3 +123,10 @@ properly (reasoning share across many real agent calls).
   unpriced calls count as $0.
 - RAG check is word overlap, not a judge; misses paraphrased support.
 - Semantic cache pairs are hand-written and adversarial (worst case).
+- A bad run id shows the not-found page with HTTP 200, not 404: the
+  loading screen streams the page before the run is looked up (Next.js
+  behaviour). The page is marked noindex.
+- The e2e suite runs the app with one database connection, because
+  pglite-socket serves all connections from one session.
+- `/about` is a static page: `DEMO_READONLY` and `DEMO_URL` are read at
+  build time there, so redeploy after changing them.

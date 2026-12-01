@@ -98,7 +98,21 @@ docs/             Handoff, progress tracker, deploy guide
 
 ```bash
 npm test                                            # TypeScript, incl. integration tests on pglite
+npm run build && npm run test:e2e -w apps/web       # production build, end to end
 pytest evals/semantic_cache evals/rag inference-lab -q
+BASE_URL=https://<app> npm run smoke:live -w apps/web   # a deployed instance
 ```
+
+- **Unit and integration**: proxy, loop and waste logic, and database
+  queries against in-process Postgres with pgvector (pglite).
+- **End to end** (`apps/web/e2e`): the real `next start` build talks
+  Postgres wire protocol (pglite-socket, all migrations) and a fake
+  OpenAI-compatible provider. Covers auth, streaming and JSON pass-through,
+  provider errors, loops, step limits, tool deny lists, the approval flow,
+  secrets, RAG, the semantic cache, every page, 25 concurrent streams, and
+  demo mode.
+- **Stream stress**: the same provider bytes under ~900 random chunk splits
+  (emoji and Hindi split mid-character, CRLF, comments) must reach the
+  client byte-exact and give the same trace.
 
 CI runs both on every push ([.github/workflows/ci.yml](.github/workflows/ci.yml)).

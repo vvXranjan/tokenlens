@@ -4,9 +4,12 @@ import { checkBasicAuth, isDemoReadOnly } from "./src/lib/auth";
 /**
  * Password-protects the dashboard. The OpenAI-compatible API under
  * /api/v1 is excluded: callers authenticate there with their provider key.
- * Server actions re-check auth themselves (see src/lib/require-auth.ts).
+ * /about is public. Server actions re-check auth themselves (see
+ * src/lib/require-auth.ts).
  */
 export function proxy(request: NextRequest) {
+  // The About page is public so the project can be linked from anywhere.
+  if (request.nextUrl.pathname === "/about") return NextResponse.next();
   const auth = checkBasicAuth(
     request.headers.get("authorization"),
     process.env.DASHBOARD_PASSWORD,

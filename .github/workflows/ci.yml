@@ -20,6 +20,8 @@ jobs:
       # Includes integration tests on an in-process Postgres (pglite); no DB service needed.
       - run: npm test
       - run: npm run build
+      # The production build against Postgres-over-TCP (pglite-socket) and a fake provider.
+      - run: npm run test:e2e -w apps/web
 
   python:
     name: Python (evals, inference lab)
