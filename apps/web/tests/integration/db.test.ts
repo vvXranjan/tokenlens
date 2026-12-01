@@ -190,5 +190,18 @@ describe("dashboard queries against real Postgres", () => {
     expect(d.segments).toHaveLength(1);
     expect(d.segments[0]!.requestId).toBe(d.requests[0]!.id);
   });
+
+  it("counts only successful calls as unpriced and sums reasoning tokens", async () => {
+    await writeTrace(trace({ priced: false, costMicroUsd: 0 }));
+    await writeTrace(trace({ status: "error", httpStatus: 401, priced: false, costMicroUsd: 0, usage: undefined }));
+    await writeTrace(
+      trace({ usage: { prompt_tokens: 78, completion_tokens: 186, completion_tokens_details: { reasoning_tokens: 170 } } }),
+    );
+    const t = await overviewTotals();
+    expect(t.unpriced).toBe(1);
+    expect(t.reasoningTokens).toBe(170);
+    // Only the call that reported reasoning counts toward the share's denominator.
+    expect(t.outputWithReasoning).toBe(186);
+  });
 });
 

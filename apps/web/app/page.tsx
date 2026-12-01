@@ -39,12 +39,16 @@ export default async function OverviewPage() {
           value={t.inputTokens > 0 ? formatPercent(t.cachedInputTokens / t.inputTokens) : "—"}
         />
         <Tile label="Output tokens" value={formatTokens(t.outputTokens)} />
+        <Tile
+          label="Reasoning share of output"
+          value={t.outputWithReasoning > 0 ? formatPercent(t.reasoningTokens / t.outputWithReasoning) : "—"}
+        />
         <Tile label="Loop incidents" value={t.loopIncidents.toLocaleString("en-US")} />
         <Tile label="Guardrail blocks" value={(t.incidents - t.loopIncidents).toLocaleString("en-US")} />
       </div>
       {t.unpriced > 0 && (
         <p className="note">
-          {t.unpriced} request(s) have no verified price, so their cost counts as $0. Add the model to{" "}
+          {t.unpriced} successful request(s) have no verified price, so their cost counts as $0. Add the model to{" "}
           <code>src/proxy/pricing.ts</code>.
         </p>
       )}

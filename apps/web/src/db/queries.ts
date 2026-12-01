@@ -6,7 +6,12 @@ const costSum = sql<number>`coalesce(sum(${requests.costMicroUsd}), 0)::bigint`.
 const inputSum = sql<number>`coalesce(sum(${requests.providerInputTokens}), 0)::bigint`.mapWith(Number);
 const cachedSum = sql<number>`coalesce(sum(${requests.providerCachedInputTokens}), 0)::bigint`.mapWith(Number);
 const outputSum = sql<number>`coalesce(sum(${requests.providerOutputTokens}), 0)::bigint`.mapWith(Number);
-const unpricedCount = sql<number>`count(*) filter (where not ${requests.priced})`.mapWith(Number);
+// Only successful calls can be "unpriced": failed and blocked calls are not
+// billed by the provider (or never reached it).
+const unpricedCount = sql<number>`count(*) filter (where not ${requests.priced} and ${requests.status} = 'ok')`.mapWith(Number);
+const reasoningSum = sql<number>`coalesce(sum(${requests.providerReasoningTokens}), 0)::bigint`.mapWith(Number);
+// Output tokens only from calls that report reasoning, so the share is not diluted.
+const outputWithReasoningSum = sql<number>`coalesce(sum(${requests.providerOutputTokens}) filter (where ${requests.providerReasoningTokens} is not null), 0)::bigint`.mapWith(Number);
 
 // Each page issues its queries in parallel: one round trip to the database
 // instead of several in a row (this matters when the DB is far away).
@@ -14,7 +19,16 @@ export async function overviewTotals() {
   const db = getDb();
   const [[req], [run], [inc]] = await Promise.all([
     db
-      .select({ requests: count(), cost: costSum, inputTokens: inputSum, cachedInputTokens: cachedSum, outputTokens: outputSum, unpriced: unpricedCount })
+      .select({
+        requests: count(),
+        cost: costSum,
+        inputTokens: inputSum,
+        cachedInputTokens: cachedSum,
+        outputTokens: outputSum,
+        reasoningTokens: reasoningSum,
+        outputWithReasoning: outputWithReasoningSum,
+        unpriced: unpricedCount,
+      })
       .from(requests),
     db.select({ runs: count() }).from(runs),
     db

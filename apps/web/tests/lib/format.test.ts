@@ -5,7 +5,9 @@ describe("format helpers", () => {
   it("formats micro-USD", () => {
     expect(formatUsd(0)).toBe("$0");
     expect(formatUsd(1_500_000)).toBe("$1.50");
-    expect(formatUsd(120)).toBe("$0.0001");
+    expect(formatUsd(120)).toBe("$0.00012");
+    expect(formatUsd(62)).toBe("$0.000062");
+    expect(formatUsd(4_500)).toBe("$0.0045");
   });
 
   it("formats tokens and keeps unknown as a dash", () => {

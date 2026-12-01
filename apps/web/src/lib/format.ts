@@ -3,7 +3,8 @@
 export function formatUsd(microUsd: number): string {
   const usd = microUsd / 1_000_000;
   if (usd === 0) return "$0";
-  if (Math.abs(usd) < 0.01) return `$${usd.toFixed(4)}`;
+  // Small amounts keep two significant digits, e.g. $0.000062, not $0.0001.
+  if (Math.abs(usd) < 0.01) return `$${usd.toFixed(Math.max(4, 1 - Math.floor(Math.log10(Math.abs(usd)))))}`;
   return `$${usd.toFixed(2)}`;
 }
 

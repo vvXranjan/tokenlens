@@ -31,6 +31,9 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   const ragRows = requests.map((r) => r.ragFindings).filter((f) => f !== null);
   const rag = summarizeRag(ragRows);
   const totalCost = requests.reduce((a, r) => a + r.costMicroUsd, 0);
+  const withReasoning = requests.filter((r) => r.providerReasoningTokens !== null);
+  const reasoning = withReasoning.reduce((a, r) => a + (r.providerReasoningTokens ?? 0), 0);
+  const reasoningOutput = withReasoning.reduce((a, r) => a + (r.providerOutputTokens ?? 0), 0);
   const segmentTotal = Object.values(waste.bySegment).reduce((a, b) => a + (b ?? 0), 0);
 
   return (
@@ -45,6 +48,10 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
         <Tile label="Cost" value={formatUsd(totalCost)} />
         <Tile label="Requests" value={String(requests.length)} />
         <Tile label="Input tokens" value={formatTokens(waste.inputTokens)} />
+        <Tile
+          label="Reasoning share of output"
+          value={reasoningOutput > 0 ? `${formatPercent(reasoning / reasoningOutput)} (${formatTokens(reasoning)})` : "—"}
+        />
         <Tile
           label="Cached input"
           value={waste.inputTokens > 0 ? formatPercent(waste.cachedInputTokens / waste.inputTokens) : "—"}
@@ -162,6 +169,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
             <th className="num">Input</th>
             <th className="num">Cached</th>
             <th className="num">Output</th>
+            <th className="num">Reasoning</th>
             <th className="num">TTFT</th>
             <th>Semantic cache</th>
             <th className="num">Cost</th>
@@ -179,11 +187,14 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
               <td className="num">{formatTokens(r.providerInputTokens)}</td>
               <td className="num">{formatTokens(r.providerCachedInputTokens)}</td>
               <td className="num">{formatTokens(r.providerOutputTokens)}</td>
+              <td className="num">{formatTokens(r.providerReasoningTokens)}</td>
               <td className="num">{r.timeToFirstTokenMs === null ? "—" : `${r.timeToFirstTokenMs} ms`}</td>
               <td>
                 <SemanticCacheCell value={r.semanticCache} />
               </td>
-              <td className="num">{r.priced ? formatUsd(r.costMicroUsd) : <span className="note">unpriced</span>}</td>
+              <td className="num">
+                {r.priced ? formatUsd(r.costMicroUsd) : r.status === "ok" ? <span className="note">unpriced</span> : <span className="note">not billed</span>}
+              </td>
             </tr>
           ))}
         </tbody>

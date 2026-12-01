@@ -48,7 +48,7 @@ real agent runs, and people.
 
 | # | Criterion | Status | What's needed |
 |---|---|---|---|
-| 1 | Tests | ✅ 1 | 268 tests: 146 web (incl. pglite integration), 98 core, 24 Python |
+| 1 | Tests | ✅ 1 | 270 tests: 148 web (incl. pglite integration), 98 core, 24 Python |
 | 2 | CI | ✅ 1 | Green on first push (run #1, 42 s): [Actions](https://github.com/vvXranjan/tokenlens/actions) |
 | 3 | README + who it's for | ✅ 1 | `README.md` |
 | 4 | Live demo link | 🟡 0.25 | Deploy-ready (`docs/DEPLOY.md`, demo mode); needs Vercel deploy |
@@ -70,6 +70,7 @@ real agent runs, and people.
 | 2026-12-01 | Bug found via demo: run-level guardrails never fired (SQL); fixed, real-Postgres tests added; incident labels fixed |
 | 2026-12-01 | Week 5: secret detector, RAG eval, inference lab harness; CI, README, deploy guide, demo mode |
 | 2026-12-01 | Public repo github.com/vvXranjan/tokenlens; CI green on first run; Groq-style `x_groq.usage` supported |
+| 2026-12-01 | First real call through TokenLens (Groq, openai/gpt-oss-20b): 78 input, 186 output tokens, 170 of them reasoning (91%) for a 5-word answer; cost $0.000062. Reasoning share added to the dashboard |
 | 2026-12-01 | UI: parallel queries (one DB round trip per page), loading placeholders, daily input-token chart (fresh vs cached), grouped nav with active page |
 
 ## Next steps (in order)
@@ -87,6 +88,15 @@ real agent runs, and people.
 | – | Anthropic route (optional) | Me | extra |
 
 Finishing steps 2–4 takes the total to about **80%**.
+
+## Real measurements so far
+
+| Date | What | Result | Source |
+|---|---|---|---|
+| 2026-12-01 | One call, Groq `openai/gpt-oss-20b`, "Say hi in 5 words." | 186 output tokens, 170 reasoning (91%); $0.000062 at listed prices | run `groq-test-1` |
+
+One call is an anecdote, not a benchmark. Use it to pick what to measure
+properly (reasoning share across many real agent calls).
 
 ## Speed notes
 
