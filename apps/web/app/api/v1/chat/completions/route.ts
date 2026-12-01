@@ -2,6 +2,12 @@ import { after } from "next/server";
 import { createChatCompletionsHandler, type LoopGuardMode } from "../../../../../src/proxy/handler";
 import { checkGuardrails } from "../../../../../src/guardrails/load";
 import { writeTrace } from "../../../../../src/proxy/trace";
+import { embedWithCallerKey, lookupNearest, recordHit, saveEntry } from "../../../../../src/semantic-cache/store";
+
+const upstreamBaseUrl = process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1";
+// Set from the Cache lab result. Unset (or invalid) = semantic cache off.
+const cacheThreshold = Number(process.env.SEMANTIC_CACHE_THRESHOLD);
+const cacheTtlHours = Number(process.env.SEMANTIC_CACHE_TTL_HOURS) || 24;
 
 // pg needs the Node.js runtime. 300s is the Hobby maximum on Vercel Fluid
 // compute (Pro can go higher); long agent streams past this get cut off.
@@ -10,7 +16,22 @@ export const maxDuration = 300;
 
 export const POST = createChatCompletionsHandler({
   fetch: (input, init) => fetch(input, init),
-  upstreamBaseUrl: process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1",
+  upstreamBaseUrl,
+  semanticCache:
+    cacheThreshold > 0 && cacheThreshold <= 1
+      ? {
+          threshold: cacheThreshold,
+          embed: (text, authorization) =>
+            embedWithCallerKey(text, authorization, {
+              baseUrl: upstreamBaseUrl,
+              model: process.env.SEMANTIC_CACHE_EMBEDDING_MODEL ?? "text-embedding-3-small",
+              timeoutMs: 3000,
+            }),
+          lookup: lookupNearest,
+          recordHit,
+          save: (partition, embedding, entry) => saveEntry(partition, embedding, entry, cacheTtlHours),
+        }
+      : undefined,
   writeTrace,
   schedule: (task) => after(task),
   now: () => Date.now(),

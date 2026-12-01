@@ -1,5 +1,10 @@
 import {
+  type CachedCompletion,
   analyzePromptPrefix,
+  cachedCompletionBody,
+  cachedCompletionStream,
+  isCacheableCompletion,
+  semanticCacheEligibility,
   type GuardrailCode,
   type GuardrailDecision,
   detectLoop,
@@ -46,6 +51,21 @@ export interface ProxyDeps {
   }) => Promise<GuardrailDecision & { approvalState: "none" | "pending" | "approved" | "denied" }>;
   /** What to do if guardrails cannot be checked (e.g. DB down). Default open. */
   guardrailsFailMode?: "open" | "closed";
+  /**
+   * Opt-in semantic cache. Only used when this is set AND the request sends
+   * 'X-TokenLens-Semantic-Cache: on'. The threshold should come from the
+   * Cache lab experiment; there is deliberately no default.
+   */
+  semanticCache?: {
+    threshold: number;
+    embed: (text: string, authorization: string) => Promise<number[]>;
+    lookup: (
+      partitionHash: string,
+      embedding: number[],
+    ) => Promise<{ id: string; similarity: number; entry: CachedCompletion } | null>;
+    recordHit?: (id: string) => Promise<void>;
+    save: (partitionHash: string, embedding: number[], entry: CachedCompletion) => Promise<void>;
+  };
 }
 
 const GUARDRAIL_OUTCOME: Record<
@@ -166,6 +186,8 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
         ? null
         : detectLoop(stepsFromMessages(body.messages, normalizedArgsHash, sha256Hex));
     const incident = verdict?.tripped ? loopIncident(verdict, mode) : undefined;
+    let cacheOutcome: TraceRecord["semanticCache"];
+    let saveToCache: (() => Promise<void>) | null = null;
 
     const record = (
       extra: Pick<TraceRecord, "status" | "httpStatus" | "errorMessage"> &
@@ -197,16 +219,26 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
         })),
         incident,
         promptFindings: { ...analyzePromptPrefix(body, sha256Hex) },
+        semanticCache: cacheOutcome,
       };
     };
 
     // Trace writes never block or break the response.
     const scheduleTrace = (build: () => Promise<TraceRecord> | TraceRecord) => {
       deps.schedule(async () => {
+        let built: TraceRecord | null = null;
         try {
-          await deps.writeTrace(await build());
+          built = await build();
+          await deps.writeTrace(built);
         } catch (error) {
           deps.logError("trace write failed", error);
+        }
+        if (built?.status === "ok" && built.errorMessage === null && saveToCache) {
+          try {
+            await saveToCache();
+          } catch (error) {
+            deps.logError("semantic cache save failed", error);
+          }
         }
       });
     };
@@ -285,6 +317,62 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
       }
     }
 
+    const wantsCache = request.headers.get("x-tokenlens-semantic-cache")?.trim().toLowerCase() === "on";
+    if (deps.semanticCache && wantsCache) {
+      const cache = deps.semanticCache;
+      const eligibility = semanticCacheEligibility(body);
+      if (!eligibility.eligible) {
+        cacheOutcome = { status: "skipped", reason: eligibility.reason };
+      } else {
+        const partitionHash = sha256Hex(eligibility.partitionInput);
+        try {
+          const embedding = await cache.embed(eligibility.queryText, authorization);
+          const match = await cache.lookup(partitionHash, embedding);
+          if (match && match.similarity >= cache.threshold) {
+            cacheOutcome = { status: "hit", similarity: match.similarity, entryId: match.id };
+            scheduleTrace(() => ({
+              ...record({ status: "ok", httpStatus: 200, errorMessage: null }),
+              model: match.entry.model,
+              // The chat call was skipped, so it cost nothing. The embedding
+              // lookup is a separate call that is not counted yet.
+              costMicroUsd: 0,
+              priced: true,
+            }));
+            if (cache.recordHit) {
+              const recordHit = cache.recordHit;
+              deps.schedule(() => recordHit(match.id).catch((e) => deps.logError("semantic cache hit count failed", e)));
+            }
+            const id = `tokenlens-cache-${match.id}`;
+            const created = Math.floor(deps.now() / 1000);
+            const headers = { "x-tokenlens-cache": "hit", "x-tokenlens-cache-similarity": match.similarity.toFixed(4) };
+            return streaming
+              ? new Response(cachedCompletionStream(match.entry, id, created, clientWantsUsage), {
+                  headers: { "content-type": "text/event-stream", "cache-control": "no-cache, no-transform", ...headers },
+                })
+              : Response.json(cachedCompletionBody(match.entry, id, created), { headers });
+          }
+          cacheOutcome = { status: "miss", similarity: match?.similarity ?? null };
+          saveToCache = async () => {
+            const completion = {
+              content: observer.content,
+              finishReason: observer.finishReason,
+              toolCalls: observer.toolCalls().length,
+            };
+            if (!isCacheableCompletion(completion)) return;
+            await cache.save(partitionHash, embedding, {
+              model: observer.model ?? requestedModel,
+              content: completion.content,
+              finishReason: completion.finishReason ?? "stop",
+            });
+          };
+        } catch (error) {
+          deps.logError("semantic cache lookup failed", error);
+          cacheOutcome = { status: "skipped", reason: "cache unavailable" };
+        }
+      }
+    }
+    const cacheHeaders: Record<string, string> = cacheOutcome ? { "x-tokenlens-cache": cacheOutcome.status } : {};
+
     let upstream: Response;
     try {
       upstream = await deps.fetch(`${base}/chat/completions`, {
@@ -325,7 +413,7 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
       );
       return new Response(text, {
         status: upstream.status,
-        headers: { "content-type": contentType },
+        headers: { "content-type": contentType, ...cacheHeaders },
       });
     }
 
@@ -415,6 +503,7 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
       headers: {
         "content-type": contentType,
         "cache-control": "no-cache, no-transform",
+        ...cacheHeaders,
       },
     });
   };

@@ -29,6 +29,13 @@
       "when": 1796115685101,
       "tag": "0003_guardrails_approvals_cache",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796116439818,
+      "tag": "0004_semantic_cache",
+      "breakpoints": true
     }
   ]
 }

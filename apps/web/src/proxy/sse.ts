@@ -66,6 +66,9 @@ export class CompletionObserver {
   model: string | undefined;
   usage: OpenAIUsage | undefined;
   firstChunkAt: number | undefined;
+  /** Text of choice 0, for the semantic cache. Kept in memory only. */
+  content = "";
+  finishReason: string | undefined;
   private readonly tools = new Map<string, ObservedToolCall>();
 
   observeChunk(chunk: unknown, now: number): void {
@@ -75,7 +78,10 @@ export class CompletionObserver {
     if (!Array.isArray(chunk.choices)) return;
     if (chunk.choices.length > 0) this.firstChunkAt ??= now;
     for (const choice of chunk.choices) {
-      if (!isRecord(choice) || !isRecord(choice.delta)) continue;
+      if (!isRecord(choice)) continue;
+      if ((choice.index ?? 0) === 0 && typeof choice.finish_reason === "string") this.finishReason = choice.finish_reason;
+      if (!isRecord(choice.delta)) continue;
+      if ((choice.index ?? 0) === 0 && typeof choice.delta.content === "string") this.content += choice.delta.content;
       const calls = choice.delta.tool_calls;
       if (!Array.isArray(calls)) continue;
       for (const call of calls) {
@@ -96,7 +102,10 @@ export class CompletionObserver {
     if (isRecord(body.usage)) this.usage = body.usage as OpenAIUsage;
     if (!Array.isArray(body.choices)) return;
     body.choices.forEach((choice, ci) => {
-      if (!isRecord(choice) || !isRecord(choice.message)) return;
+      if (!isRecord(choice)) return;
+      if (ci === 0 && typeof choice.finish_reason === "string") this.finishReason = choice.finish_reason;
+      if (!isRecord(choice.message)) return;
+      if (ci === 0 && typeof choice.message.content === "string") this.content = choice.message.content;
       const calls = choice.message.tool_calls;
       if (!Array.isArray(calls)) return;
       calls.forEach((call, ti) => {

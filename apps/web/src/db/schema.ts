@@ -12,6 +12,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  vector,
 } from "drizzle-orm/pg-core";
 
 export const runStatus = pgEnum("run_status", [
@@ -121,6 +122,8 @@ export const requests = pgTable(
 
     // Prompt-cache findings for this call (kinds and hashes only, no text).
     promptFindings: jsonb("prompt_findings"),
+    // Semantic cache outcome for this call: hit/miss/skipped (+ similarity).
+    semanticCache: jsonb("semantic_cache"),
 
     latencyMs: integer("latency_ms"),
     timeToFirstTokenMs: integer("time_to_first_token_ms"),
@@ -277,5 +280,29 @@ export const approvals = pgTable(
     uniqueIndex("uq_approvals_run").on(table.runId),
     index("idx_approvals_status_created").on(table.status, table.createdAt),
   ],
+);
+
+// Must match the embedding model's output size (text-embedding-3-small: 1536).
+export const SEMANTIC_CACHE_DIMENSIONS = 1536;
+
+/**
+ * Opt-in semantic cache. Stores the answer and the query's embedding,
+ * never the query text. A lookup only compares entries with the same
+ * partition_hash (model + earlier conversation + sampling settings).
+ */
+export const semanticCacheEntries = pgTable(
+  "semantic_cache_entries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    partitionHash: text("partition_hash").notNull(),
+    embedding: vector("embedding", { dimensions: SEMANTIC_CACHE_DIMENSIONS }).notNull(),
+    model: text("model").notNull(),
+    content: text("content").notNull(),
+    finishReason: text("finish_reason").notNull(),
+    hits: integer("hits").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("idx_semantic_cache_partition").on(table.partitionHash, table.expiresAt)],
 );
 

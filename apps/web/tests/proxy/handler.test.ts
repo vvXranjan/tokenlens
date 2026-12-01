@@ -403,5 +403,118 @@ describe("chat completions proxy", () => {
       expect(guardrails).not.toHaveBeenCalled();
     });
   });
+
+  describe("semantic cache", () => {
+    const entry = { model: "gpt-test", content: "Refunds take 5 business days.", finishReason: "stop" };
+    const question = { model: "gpt-test", stream: false, messages: [{ role: "user", content: "How long do refunds take?" }] };
+    const answer = JSON.stringify({
+      model: "gpt-test",
+      choices: [{ index: 0, message: { role: "assistant", content: "About 5 days." }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 10, completion_tokens: 5 },
+    });
+    const cacheDeps = (similarity: number | null) => ({
+      threshold: 0.95,
+      embed: vi.fn(async () => [0.1, 0.2]),
+      lookup: vi.fn(async () => (similarity === null ? null : { id: "e1", similarity, entry })),
+      recordHit: vi.fn(async () => {}),
+      save: vi.fn(async () => {}),
+    });
+    const jsonFetch = () => vi.fn(async () => new Response(answer, { status: 200, headers: { "content-type": "application/json" } }));
+    const on = { "x-tokenlens-semantic-cache": "on" };
+
+    it("serves a hit without calling the provider and records it", async () => {
+      const semanticCache = cacheDeps(0.97);
+      const { POST, deps, traces, runScheduled } = setup({ semanticCache, fetch: jsonFetch() });
+      const res = await POST(req(question, on));
+      expect(res.headers.get("x-tokenlens-cache")).toBe("hit");
+      const body = await res.json();
+      expect(body.choices[0].message.content).toBe(entry.content);
+      expect(body.usage.total_tokens).toBe(0);
+      expect(deps.fetch).not.toHaveBeenCalled();
+      expect(semanticCache.embed).toHaveBeenCalledWith("How long do refunds take?", `Bearer ${KEY}`);
+      await runScheduled();
+      expect(traces[0]).toMatchObject({ status: "ok", costMicroUsd: 0, priced: true, semanticCache: { status: "hit", entryId: "e1" } });
+      expect(semanticCache.recordHit).toHaveBeenCalledWith("e1");
+    });
+
+    it("streams a hit as valid SSE", async () => {
+      const { POST } = setup({ semanticCache: cacheDeps(0.99) });
+      const res = await POST(req({ ...question, stream: true }, on));
+      const text = await res.text();
+      expect(res.headers.get("content-type")).toBe("text/event-stream");
+      expect(text).toContain(entry.content);
+      expect(text.endsWith("data: [DONE]\n\n")).toBe(true);
+    });
+
+    it("treats a match below the threshold as a miss and saves the new answer", async () => {
+      const semanticCache = cacheDeps(0.9);
+      const { POST, deps, traces, runScheduled } = setup({ semanticCache, fetch: jsonFetch() });
+      const res = await POST(req(question, on));
+      expect(res.headers.get("x-tokenlens-cache")).toBe("miss");
+      expect(await res.text()).toBe(answer);
+      expect(deps.fetch).toHaveBeenCalledOnce();
+      await runScheduled();
+      expect(traces[0]).toMatchObject({ semanticCache: { status: "miss", similarity: 0.9 } });
+      expect(semanticCache.save).toHaveBeenCalledWith(expect.any(String), [0.1, 0.2], {
+        model: "gpt-test",
+        content: "About 5 days.",
+        finishReason: "stop",
+      });
+    });
+
+    it("saves streamed answers too, assembled from the chunks", async () => {
+      const semanticCache = cacheDeps(null);
+      const events =
+        sse({ model: "gpt-test", choices: [{ index: 0, delta: { content: "About " } }] }) +
+        sse({ choices: [{ index: 0, delta: { content: "5 days." }, finish_reason: "stop" }] }) +
+        USAGE_EVENT +
+        DONE;
+      const { POST, runScheduled } = setup({ semanticCache, fetch: vi.fn(async () => streamingResponse(events)) });
+      await (await POST(req({ ...question, stream: true }, on))).text();
+      await runScheduled();
+      expect(semanticCache.save).toHaveBeenCalledWith(expect.any(String), [0.1, 0.2], expect.objectContaining({ content: "About 5 days." }));
+    });
+
+    it("does nothing unless the request opts in", async () => {
+      const semanticCache = cacheDeps(0.99);
+      const { POST } = setup({ semanticCache, fetch: jsonFetch() });
+      const res = await POST(req(question));
+      expect(res.headers.get("x-tokenlens-cache")).toBeNull();
+      expect(semanticCache.embed).not.toHaveBeenCalled();
+    });
+
+    it("skips ineligible requests (tools) and says why", async () => {
+      const semanticCache = cacheDeps(0.99);
+      const { POST, traces, runScheduled } = setup({ semanticCache, fetch: jsonFetch() });
+      const res = await POST(req({ ...question, tools: [{ type: "function", function: { name: "x" } }] }, on));
+      expect(res.headers.get("x-tokenlens-cache")).toBe("skipped");
+      await res.text();
+      await runScheduled();
+      expect(traces[0]!.semanticCache).toEqual({ status: "skipped", reason: "tools offered" });
+      expect(semanticCache.embed).not.toHaveBeenCalled();
+    });
+
+    it("falls back to the provider if the cache fails", async () => {
+      const semanticCache = { ...cacheDeps(0.99), embed: vi.fn(async () => { throw new Error("timeout"); }) };
+      const { POST, deps, errors } = setup({ semanticCache, fetch: jsonFetch() });
+      const res = await POST(req(question, on));
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe(answer);
+      expect(deps.fetch).toHaveBeenCalledOnce();
+      expect(errors).toContain("semantic cache lookup failed");
+    });
+
+    it("does not save errors or truncated answers", async () => {
+      const semanticCache = cacheDeps(null);
+      const truncated = JSON.stringify({ model: "gpt-test", choices: [{ message: { content: "Abo" }, finish_reason: "length" }] });
+      const { POST, runScheduled } = setup({
+        semanticCache,
+        fetch: vi.fn(async () => new Response(truncated, { status: 200, headers: { "content-type": "application/json" } })),
+      });
+      await (await POST(req(question, on))).text();
+      await runScheduled();
+      expect(semanticCache.save).not.toHaveBeenCalled();
+    });
+  });
 });
 

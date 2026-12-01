@@ -148,6 +148,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
             <th className="num">Cached</th>
             <th className="num">Output</th>
             <th className="num">TTFT</th>
+            <th>Semantic cache</th>
             <th className="num">Cost</th>
           </tr>
         </thead>
@@ -164,6 +165,9 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
               <td className="num">{formatTokens(r.providerCachedInputTokens)}</td>
               <td className="num">{formatTokens(r.providerOutputTokens)}</td>
               <td className="num">{r.timeToFirstTokenMs === null ? "—" : `${r.timeToFirstTokenMs} ms`}</td>
+              <td>
+                <SemanticCacheCell value={r.semanticCache} />
+              </td>
               <td className="num">{r.priced ? formatUsd(r.costMicroUsd) : <span className="note">unpriced</span>}</td>
             </tr>
           ))}
@@ -181,3 +185,13 @@ function Tile({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+function SemanticCacheCell({ value }: { value: unknown }) {
+  const v = value as { status?: string; similarity?: number | null; reason?: string } | null;
+  if (!v?.status) return <span className="note">—</span>;
+  const sim = typeof v.similarity === "number" ? ` ${v.similarity.toFixed(3)}` : "";
+  if (v.status === "hit") return <span className="badge">hit{sim}</span>;
+  if (v.status === "miss") return <span className="note">miss{sim}</span>;
+  return <span className="note" title={v.reason}>skipped</span>;
+}
+

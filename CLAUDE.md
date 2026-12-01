@@ -17,6 +17,7 @@ Full context is in docs/HANDOFF.md. Read it before starting any task.
 - apps/web/proxy.ts: Basic auth (DASHBOARD_PASSWORD) on everything except /api/v1
 - apps/web/src/proxy: the proxy (handler.ts), pricing table (pricing.ts, ships empty on purpose), trace writer (trace.ts)
 - apps/web/scripts/seed-demo.ts: `npm run demo:seed` writes synthetic demo-* runs through the real handler (no provider calls)
-- evals: Python offline evals
+- evals/semantic_cache: Python threshold sweep (pairs.jsonl, sweep.py); writes results/semantic-cache-sweep.json for /cache-lab
+- apps/web/src/semantic-cache: pgvector store + embedding call for the opt-in semantic cache
 - inference-lab: Python vLLM benchmarks
 - results: JSON outputs rendered by the app

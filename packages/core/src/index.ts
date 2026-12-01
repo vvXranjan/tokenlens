@@ -6,3 +6,4 @@ export * from "./steps";
 export * from "./waste";
 export * from "./guardrails";
 export * from "./cache";
+export * from "./semantic-cache";

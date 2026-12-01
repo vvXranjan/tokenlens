@@ -44,6 +44,8 @@ export interface TraceRecord {
   stopRun?: "stopped_loop" | "stopped_budget";
   /** Opens a pending approval for the run (ignored if one exists). */
   requestApproval?: { spentMicroUsd: number; thresholdMicroUsd: number };
+  /** Semantic cache outcome for this call. */
+  semanticCache?: { status: "hit" | "miss" | "skipped"; similarity?: number | null; reason?: string; entryId?: string };
   /** Prompt-cache findings for this call: kinds and hashes, no text. */
   promptFindings?: Record<string, unknown>;
 }
@@ -86,6 +88,7 @@ export async function writeTrace(record: TraceRecord): Promise<void> {
         errorMessage: record.errorMessage,
         promptHash: record.promptHash,
         promptFindings: record.promptFindings ?? null,
+        semanticCache: record.semanticCache ?? null,
         ...usageColumns(record.usage),
         costMicroUsd: record.costMicroUsd,
         priced: record.priced,
