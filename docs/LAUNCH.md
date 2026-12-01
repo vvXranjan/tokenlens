@@ -40,7 +40,9 @@ What I found:
   hand-labeled pairs, no similarity threshold was safe: at 0.95 the cache
   served 11 of 50 true repeats but gave wrong answers to 15 of 50
   look-alike questions. "Convert 100 USD to EUR" vs "100 EUR to USD"
-  scored 0.99+ similarity. (Small dataset; one embedding model.)
+  scored 0.99+ similarity. A second model (bge-small-en-v1.5) did no
+  better: at its best threshold, 44% of cache answers were still wrong.
+  (Small hand-labeled dataset; two embedding models.)
 - **Inference settings:** on a [[GPU]] with [[model]], [[decision guide
   result]].
 

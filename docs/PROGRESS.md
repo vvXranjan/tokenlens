@@ -96,6 +96,7 @@ Deploying (step 4) takes the total to about **78–80%**.
 |---|---|---|---|
 | 2026-12-01 | One call, Groq `openai/gpt-oss-20b`, "Say hi in 5 words." | 186 output tokens, 170 reasoning (91%); $0.000062 at listed prices | run `groq-test-1` |
 | 2026-12-01 | Semantic cache sweep, `all-MiniLM-L6-v2`, 100 hand-labeled pairs (50 repeats, 50 near-misses) | No safe threshold. At 0.90: 20/50 repeats served, 22/50 near-misses answered wrongly; at 0.95: 11/50 vs 15/50; at 0.99: 3/50 vs 6/50 (67% of cache answers wrong). Median similarity 0.88 repeats vs 0.87 near-misses. Direction swaps ("USD to EUR" vs "EUR to USD") score 0.99+ | `results/semantic-cache-sweep.json` |
+| 2026-12-01 | Same sweep, `BAAI/bge-small-en-v1.5` | Also no safe threshold. Best at 0.95: 18/50 repeats served vs 14/50 near-misses wrong (44% of cache answers wrong); median 0.93 vs 0.92 | `results/semantic-cache-sweep-bge.json` |
 
 One call is an anecdote, not a benchmark. Use it to pick what to measure
 properly (reasoning share across many real agent calls).

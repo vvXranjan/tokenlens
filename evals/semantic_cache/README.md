@@ -39,6 +39,10 @@ Output: `results/semantic-cache-sweep.json`, shown on the dashboard's
 | Date | Embedding model | Result |
 |---|---|---|
 | 2026-12-01 | all-MiniLM-L6-v2 | No safe threshold: near-misses score as high as true repeats (median 0.87 vs 0.88). At 0.95: 11/50 repeats served, 15/50 near-misses answered wrongly. Worst: direction swaps and negation. |
+| 2026-12-01 | BAAI/bge-small-en-v1.5 | No safe threshold either (median 0.92 vs 0.93). Best at 0.95: 18/50 repeats served, 14/50 near-misses wrong (44% of cache answers wrong). File: `results/semantic-cache-sweep-bge.json`. |
+
+Two different embedding models fail the same way, which points at the
+method (similarity of the question alone), not one weak model.
 
 Note: with 50 near-misses, even 0 false hits has a 95% upper bound of
 about 7%, so a 5% limit needs at least ~75 near-miss pairs to ever pass.
