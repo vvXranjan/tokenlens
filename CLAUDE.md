@@ -2,6 +2,7 @@
 
 Agent cost and waste auditor: an OpenAI-compatible proxy plus a dashboard.
 Full context is in docs/HANDOFF.md. Read it before starting any task.
+Status, timeline and next steps are in docs/PROGRESS.md. Update it whenever a feature or criterion changes status.
 
 ## Rules
 - Never invent benchmark numbers, pricing, or provider limits. Check current docs.
@@ -19,5 +20,6 @@ Full context is in docs/HANDOFF.md. Read it before starting any task.
 - apps/web/scripts/seed-demo.ts: `npm run demo:seed` writes synthetic demo-* runs through the real handler (no provider calls)
 - evals/semantic_cache: Python threshold sweep (pairs.jsonl, sweep.py); writes results/semantic-cache-sweep.json for /cache-lab
 - apps/web/src/semantic-cache: pgvector store + embedding call for the opt-in semantic cache
-- inference-lab: Python vLLM benchmarks
+- inference-lab: Python vLLM benchmarks (run_matrix.py, configs.json)
+- evals/rag: offline retrieval eval; docs/DEPLOY.md, docs/LAUNCH.md
 - results: JSON outputs rendered by the app

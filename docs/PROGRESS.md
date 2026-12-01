@@ -1,0 +1,97 @@
+# TokenLens progress tracker
+
+Single place for what is built, what is measured, and what is left.
+Update it whenever something changes status. Last updated: **2026-12-01**.
+
+## Overall: ~70%
+
+| Part | Weight | Score | Contribution |
+|---|---|---|---|
+| A. Build (product features from the handoff plan) | 50% | 14.5 / 15 = 97% | 48% |
+| B. Proof (the "10/10" success criteria) | 50% | 3.5 / 8 = 44% | 22% |
+| **Total** | | | **~70%** |
+
+How it is scored: each item is 1 (done), 0.5 (partly done) or 0.25 (only
+prepared, e.g. a draft or a harness with no results yet). Build and proof
+weigh the same, because a portfolio project needs both working code and
+evidence that it works.
+
+> Calibration note: on 2026-12-01 (afternoon) I estimated "55% overall"
+> without a method. Scored with this table, that point was about **40%**
+> (Build 68%, Proof 13%). So today's real gain is about 30 points.
+
+Most of the remaining ~30% needs you: accounts (GitHub, Vercel), a GPU,
+real agent runs, and people.
+
+## A. Build
+
+| # | Feature | Status | Where |
+|---|---|---|---|
+| 1 | Streaming OpenAI-compatible proxy, BYOK, trace logging | ✅ | `apps/web/src/proxy` |
+| 2 | Postgres schema + migrations (Neon) | ✅ | `apps/web/src/db`, `drizzle/` |
+| 3 | Overview dashboard | ✅ | `app/page.tsx` |
+| 4 | Waste report (token split by source, leaks) | ✅ | `packages/core/src/waste.ts` |
+| 5 | Loop detection + circuit breaker | ✅ | `packages/core/src/loop.ts` |
+| 6 | Guardrails: budgets, step limits, tool lists, human approval | ✅ | `packages/core/src/guardrails.ts`, `/guardrails`, `/approvals` |
+| 7 | Prompt-cache analyzer | ✅ | `packages/core/src/cache.ts` |
+| 8 | Semantic cache (opt-in) + threshold experiment | ✅ | `src/semantic-cache`, `evals/semantic_cache`, `/cache-lab` |
+| 9 | RAG evaluation (live + offline) | ✅ | `packages/core/src/rag.ts`, `evals/rag`, `/rag` |
+| 10 | Inference Tradeoff Lab harness + page | ✅ | `inference-lab/`, `/inference-lab` |
+| 11 | Secret detector | ✅ | `packages/core/src/secrets.ts` |
+| 12 | Privacy by default (hashes, no prompt text, key never stored) | ✅ | throughout |
+| 13 | Demo mode | 🟡 0.5 | `DEMO_READONLY=1` + `demo:seed`; uses synthetic runs, not recorded traces from real agents yet |
+| 14 | Dashboard pages (overview, waste, cache lab, incidents, RAG, guardrails, inference) | ✅ | `apps/web/app` |
+| 15 | Complete cost accounting (incl. semantic-cache embedding calls) | ✅ | `handler.ts` |
+| – | Anthropic-compatible route | ⏸ optional | not started; handoff says OpenAI first |
+
+## B. Proof (success criteria)
+
+| # | Criterion | Status | What's needed |
+|---|---|---|---|
+| 1 | Tests | ✅ 1 | 260 tests: 138 web (incl. pglite integration), 98 core, 24 Python |
+| 2 | CI | 🟡 0.5 | Workflow written (`.github/workflows/ci.yml`); needs a push and a green run |
+| 3 | README + who it's for | ✅ 1 | `README.md` |
+| 4 | Live demo link | 🟡 0.25 | Deploy-ready (`docs/DEPLOY.md`, demo mode); needs Vercel deploy |
+| 5 | 60-second video | 🟡 0.25 | Script in `docs/LAUNCH.md`; needs recording with real runs |
+| 6 | Benchmark table with real numbers | 🟡 0.25 | Harnesses ready; run cache sweep (Mac, free) and inference lab (GPU) |
+| 7 | 3–5 real users + feedback | ❌ 0 | Plan + questions in `docs/LAUNCH.md` |
+| 8 | Blog / LinkedIn write-up | 🟡 0.25 | Draft in `docs/LAUNCH.md`; needs real numbers |
+
+## Timeline
+
+| Date | What happened |
+|---|---|
+| 2026-11-19 | Handoff doc; repo skeleton; Next.js + Drizzle scaffold; schema for runs, requests, segments, tool calls, incidents, budgets |
+| 2026-11-20 | Neon project created; runs index; spend reconciliation (Redis vs Postgres) |
+| 2026-12-01 | DB setup fixed (unpooled migrations, channel binding); streaming proxy; loop detection |
+| 2026-12-01 | Week 2: loop guard in proxy, waste report, dashboard; demo seed |
+| 2026-12-01 | Week 3: guardrails, approvals, dashboard password, prompt-cache analyzer |
+| 2026-12-01 | Week 4: semantic cache experiment + Cache lab, opt-in semantic cache |
+| 2026-12-01 | Bug found via demo: run-level guardrails never fired (SQL); fixed, real-Postgres tests added; incident labels fixed |
+| 2026-12-01 | Week 5: secret detector, RAG eval, inference lab harness; CI, README, deploy guide, demo mode |
+
+## Next steps (in order)
+
+| # | Step | Who | Moves |
+|---|---|---|---|
+| 1 | Push to GitHub, confirm CI is green | You | B2 → 1 |
+| 2 | Fill `pricing.ts` with verified prices for your models | You | makes costs, budgets, approvals real |
+| 3 | Run the semantic cache sweep on your Mac and commit the result | You | B6 → 0.5 |
+| 4 | Deploy own instance + read-only demo to Vercel | You (+ me for fixes) | B4 → 1 |
+| 5 | Run one of your agents (orchestrator / incident engine) through the proxy; record its traces as the demo data | You + me | A13 → 1 |
+| 6 | Inference lab on a free GPU (Colab/Kaggle) | You | B6 → 1 |
+| 7 | Record the video, publish the write-up with real numbers | You | B5, B8 → 1 |
+| 8 | Get 3–5 users and their feedback | You | B7 → 1 |
+| – | Anthropic route (optional) | Me | extra |
+
+Finishing steps 1–4 alone takes the total to about **80%**.
+
+## Known limits (keep honest)
+
+- Token splits per segment are estimates (~4 chars/token), scaled to the
+  provider's real totals.
+- Loop guard only sees history the agent re-sends.
+- Budgets use recorded spend; a run can overshoot by the call in flight;
+  unpriced calls count as $0.
+- RAG check is word overlap, not a judge; misses paraphrased support.
+- Semantic cache pairs are hand-written and adversarial (worst case).
