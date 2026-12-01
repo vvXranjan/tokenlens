@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { isDemoReadOnly } from "../src/lib/auth";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -23,6 +24,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/inference-lab">Inference lab</Link>
           </nav>
         </header>
+        {isDemoReadOnly() && (
+          <div className="demo-banner">
+            Read-only demo with synthetic data (agents named demo-*). Usage is estimated and caching is simulated. Settings and the proxy are disabled.
+          </div>
+        )}
         <main className="page">{children}</main>
       </body>
     </html>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkBasicAuth } from "../../src/lib/auth";
+import { checkBasicAuth, isDemoReadOnly } from "../../src/lib/auth";
 
 const basic = (user: string, pass: string) => `Basic ${Buffer.from(`${user}:${pass}`).toString("base64")}`;
 
@@ -20,4 +20,15 @@ describe("checkBasicAuth", () => {
     expect(checkBasicAuth(null, undefined, "development").ok).toBe(true);
     expect(checkBasicAuth(null, "", "production")).toEqual({ ok: false, reason: "not_configured" });
   });
+
+  it("lets anyone view a read-only demo", () => {
+    expect(checkBasicAuth(null, "s3cret", "production", true)).toEqual({ ok: true, user: "demo-viewer" });
+  });
+
+  it("reads DEMO_READONLY", () => {
+    expect(isDemoReadOnly({ DEMO_READONLY: "1" })).toBe(true);
+    expect(isDemoReadOnly({ DEMO_READONLY: "true" })).toBe(true);
+    expect(isDemoReadOnly({})).toBe(false);
+  });
 });
+

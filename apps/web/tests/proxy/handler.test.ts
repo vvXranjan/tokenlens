@@ -5,6 +5,7 @@ import type { TraceRecord } from "../../src/proxy/trace";
 const KEY = "sk-test-secret-key-123";
 const PRICING = {
   "gpt-test": { inputUsdPerMTok: 1, cachedInputUsdPerMTok: 0.5, outputUsdPerMTok: 2 },
+  "emb-test": { inputUsdPerMTok: 0.5, outputUsdPerMTok: 0 },
 };
 
 const sse = (obj: unknown) => `data: ${JSON.stringify(obj)}\n\n`;
@@ -414,7 +415,7 @@ describe("chat completions proxy", () => {
     });
     const cacheDeps = (similarity: number | null) => ({
       threshold: 0.95,
-      embed: vi.fn(async () => [0.1, 0.2]),
+      embed: vi.fn(async () => ({ embedding: [0.1, 0.2], model: "emb-test", tokens: 8 })),
       lookup: vi.fn(async () => (similarity === null ? null : { id: "e1", similarity, entry })),
       recordHit: vi.fn(async () => {}),
       save: vi.fn(async () => {}),
@@ -433,7 +434,8 @@ describe("chat completions proxy", () => {
       expect(deps.fetch).not.toHaveBeenCalled();
       expect(semanticCache.embed).toHaveBeenCalledWith("How long do refunds take?", `Bearer ${KEY}`);
       await runScheduled();
-      expect(traces[0]).toMatchObject({ status: "ok", costMicroUsd: 0, priced: true, semanticCache: { status: "hit", entryId: "e1" } });
+      // Embedding: 8 tokens at $0.5 per 1M = 4 micro-USD; no chat call.
+      expect(traces[0]).toMatchObject({ status: "ok", costMicroUsd: 4, priced: true, semanticCache: { status: "hit", entryId: "e1", embeddingTokens: 8 } });
       expect(semanticCache.recordHit).toHaveBeenCalledWith("e1");
     });
 
@@ -454,7 +456,8 @@ describe("chat completions proxy", () => {
       expect(await res.text()).toBe(answer);
       expect(deps.fetch).toHaveBeenCalledOnce();
       await runScheduled();
-      expect(traces[0]).toMatchObject({ semanticCache: { status: "miss", similarity: 0.9 } });
+      // Chat 10*1 + 5*2 = 20, plus embedding 8*0.5 = 4.
+      expect(traces[0]).toMatchObject({ semanticCache: { status: "miss", similarity: 0.9 }, costMicroUsd: 24, priced: true });
       expect(semanticCache.save).toHaveBeenCalledWith(expect.any(String), [0.1, 0.2], {
         model: "gpt-test",
         content: "About 5 days.",

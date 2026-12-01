@@ -52,13 +52,14 @@ export async function saveEntry(
 
 /**
  * Embeds with the caller's own key. This is an extra paid provider call
- * per eligible request; it is not yet included in TokenLens cost totals.
+ * per eligible request; its usage is returned so the proxy adds its cost
+ * to the request (priced only if the embedding model is in pricing.ts).
  */
 export async function embedWithCallerKey(
   text: string,
   authorization: string,
   opts: { baseUrl: string; model: string; timeoutMs: number; fetchImpl?: typeof fetch },
-): Promise<number[]> {
+): Promise<{ embedding: number[]; model: string; tokens: number | null }> {
   const res = await (opts.fetchImpl ?? fetch)(`${opts.baseUrl.replace(/\/+$/, "")}/embeddings`, {
     method: "POST",
     headers: { authorization, "content-type": "application/json" },
@@ -66,10 +67,11 @@ export async function embedWithCallerKey(
     signal: AbortSignal.timeout(opts.timeoutMs),
   });
   if (!res.ok) throw new Error(`embeddings returned HTTP ${res.status}`);
-  const json = (await res.json()) as { data?: { embedding?: unknown }[] };
+  const json = (await res.json()) as { data?: { embedding?: unknown }[]; usage?: { prompt_tokens?: unknown } };
   const vec = json.data?.[0]?.embedding;
   if (!Array.isArray(vec) || vec.length !== SEMANTIC_CACHE_DIMENSIONS || !vec.every((v) => typeof v === "number")) {
     throw new Error(`expected a ${SEMANTIC_CACHE_DIMENSIONS}-dimension embedding`);
   }
-  return vec as number[];
+  const tokens = typeof json.usage?.prompt_tokens === "number" ? json.usage.prompt_tokens : null;
+  return { embedding: vec as number[], model: opts.model, tokens };
 }

@@ -13,7 +13,10 @@ export function checkBasicAuth(
   header: string | null,
   password: string | undefined,
   nodeEnv: string | undefined,
+  demoReadOnly = false,
 ): AuthResult {
+  // A read-only demo is public on purpose; writes are refused elsewhere.
+  if (demoReadOnly) return { ok: true, user: "demo-viewer" };
   if (!password) {
     return nodeEnv === "production" ? { ok: false, reason: "not_configured" } : { ok: true, user: "local" };
   }
@@ -30,4 +33,9 @@ export function checkBasicAuth(
   const user = decoded.slice(0, sep) || "admin";
   const given = decoded.slice(sep + 1);
   return timingSafeEqual(digest(given), digest(password)) ? { ok: true, user } : { ok: false, reason: "wrong" };
+}
+
+/** DEMO_READONLY=1: public, read-only dashboard over seeded demo data. */
+export function isDemoReadOnly(env: Record<string, string | undefined> = process.env): boolean {
+  return env.DEMO_READONLY === "1" || env.DEMO_READONLY === "true";
 }

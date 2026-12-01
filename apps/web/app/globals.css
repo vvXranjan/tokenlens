@@ -81,3 +81,4 @@ button.danger { color: var(--bad); }
 pre { background: var(--panel); padding: 0.75rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
 
 .bad-text { color: var(--bad); }
+.demo-banner { background: var(--panel); border-bottom: 1px solid var(--line); padding: 0.5rem 2rem; font-size: 0.85rem; color: var(--muted); }

@@ -1,0 +1,100 @@
+# TokenLens
+
+**For developers running LLM agents who want to see, and cap, where their tokens and money go.**
+
+TokenLens is an OpenAI-compatible proxy plus a dashboard. Point your agent's
+base URL at it and it logs every call, explains token waste, stops loops,
+enforces budgets and tool rules, and checks prompt-cache and RAG behaviour.
+Your provider key is forwarded, never stored.
+
+> Status: in development. See [docs/PROGRESS.md](docs/PROGRESS.md) for what
+> is built, what is measured, and what is left. No benchmark numbers are
+> published yet; every number in this repo will come from a real run.
+
+## What it does differently
+
+General LLM cost dashboards already exist (Helicone, Langfuse, Portkey).
+TokenLens focuses on what is specific to agents:
+
+- **Agent waste report**: splits each prompt into tool/MCP schemas, system
+  prompt, history, tool output, error text and retrieved chunks, scaled to
+  the provider's own token counts, and names the biggest leaks (for example
+  the same tool schemas re-sent on every step).
+- **Loop circuit breaker**: deterministic checks (repeated call, cycle,
+  near-identical outputs, no progress) on the conversation in each request.
+  A looping run is stopped before the call reaches the provider.
+- **Guardrails with a human in the loop**: run/agent budgets, step limits,
+  tool allow/deny lists, and an approval gate above a spend threshold.
+- **Safe semantic cache**: opt-in only, never for tool calls or per-user
+  requests, with an offline experiment that measures cost saved vs wrong
+  answers before you pick a threshold.
+- **Prompt-cache analyzer**: finds timestamps in system prompts, reordered
+  tools and other prefix breakers, using the provider's `cached_tokens`.
+- **RAG check**: which retrieved chunks the answer used, and PASS/FLAG per
+  answer sentence (word-overlap, no LLM judge).
+- **Secret detector**: flags API keys, private keys and passwords pasted into
+  prompts (kind and location only).
+
+## Use it
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://<your-tokenlens>/api/v1",   # or http://localhost:3000/api/v1
+    api_key="sk-...",                              # your OpenAI key, forwarded not stored
+    default_headers={"X-Run-Id": "run-42", "X-Agent-Name": "orchestrator"},
+)
+```
+
+Optional headers: `X-Run-Id` (groups calls into a run), `X-Agent-Name`,
+`X-Step-Id`, `X-TokenLens-Loop-Guard: monitor|off`,
+`X-TokenLens-Secret-Guard: flag|off`, `X-TokenLens-Semantic-Cache: on`.
+Headers can only relax a guard, never tighten one set by the server.
+
+Blocked calls return a structured error your agent can handle:
+`loop_detected` (422), `budget_exceeded` (402), `step_limit_exceeded`,
+`tool_denied`, `approval_required` (403), `secret_detected` (422, block mode).
+
+## Run locally
+
+```bash
+npm install
+cp apps/web/.env.example apps/web/.env.local   # set DATABASE_URL (+ _UNPOOLED) to a Postgres with pgvector, e.g. Neon
+cd apps/web
+npm run db:migrate
+npm run demo:seed      # optional: synthetic demo-* runs, no provider calls
+npm run dev            # http://localhost:3000
+```
+
+Fill `apps/web/src/proxy/pricing.ts` with verified prices for your models;
+until then costs show as unpriced ($0). Deploying: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Layout
+
+```
+apps/web          Next.js app: dashboard + /api/v1 proxy (Vercel)
+packages/core     Pure TypeScript logic: loop detection, waste report,
+                  guardrails, cache analysis, RAG and secret checks
+evals/            Offline experiments (Python): semantic cache sweep, RAG eval
+inference-lab/    vLLM serving benchmarks (GPU, offline)
+results/          JSON written by evals and benchmarks, shown in the dashboard
+docs/             Handoff, progress tracker, deploy guide
+```
+
+## Principles
+
+- The provider's own usage numbers are the ground truth; tokenizer counts
+  are only used to split a prompt and are labeled as estimates.
+- Deterministic checks over LLM judgment.
+- Privacy by default: hashes, counts and kinds are stored, not prompt text.
+- Human approval for spend above a threshold.
+
+## Tests
+
+```bash
+npm test                                            # TypeScript, incl. integration tests on pglite
+pytest evals/semantic_cache evals/rag inference-lab -q
+```
+
+CI runs both on every push ([.github/workflows/ci.yml](.github/workflows/ci.yml)).

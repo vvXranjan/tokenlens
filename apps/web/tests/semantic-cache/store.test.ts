@@ -8,9 +8,10 @@ describe("embedWithCallerKey", () => {
   it("sends the caller's key and returns a 1536-dim vector", async () => {
     const { embedWithCallerKey } = await import("../../src/semantic-cache/store");
     const vec = Array.from({ length: 1536 }, () => 0.01);
-    const fetchImpl = vi.fn(async () => Response.json({ data: [{ embedding: vec }] }));
+    const fetchImpl = vi.fn(async () => Response.json({ data: [{ embedding: vec }], usage: { prompt_tokens: 7 } }));
     const out = await embedWithCallerKey("hi", "Bearer k", { baseUrl: "https://p.test/v1/", model: "e", timeoutMs: 1000, fetchImpl });
-    expect(out).toHaveLength(1536);
+    expect(out.embedding).toHaveLength(1536);
+    expect(out).toMatchObject({ model: "e", tokens: 7 });
     const [url, init] = fetchImpl.mock.calls[0]! as unknown as [string, RequestInit];
     expect(url).toBe("https://p.test/v1/embeddings");
     expect((init.headers as Record<string, string>).authorization).toBe("Bearer k");

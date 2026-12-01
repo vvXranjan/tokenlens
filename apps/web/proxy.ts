@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { checkBasicAuth } from "./src/lib/auth";
+import { checkBasicAuth, isDemoReadOnly } from "./src/lib/auth";
 
 /**
  * Password-protects the dashboard. The OpenAI-compatible API under
@@ -11,6 +11,7 @@ export function proxy(request: NextRequest) {
     request.headers.get("authorization"),
     process.env.DASHBOARD_PASSWORD,
     process.env.NODE_ENV,
+    isDemoReadOnly(),
   );
   if (auth.ok) return NextResponse.next();
   if (auth.reason === "not_configured") {

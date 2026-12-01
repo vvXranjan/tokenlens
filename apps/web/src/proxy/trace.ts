@@ -58,7 +58,13 @@ export interface TraceRecord {
   /** RAG check for this call (no text). */
   ragFindings?: Record<string, unknown>;
   /** Semantic cache outcome for this call. */
-  semanticCache?: { status: "hit" | "miss" | "skipped"; similarity?: number | null; reason?: string; entryId?: string };
+  semanticCache?: {
+    status: "hit" | "miss" | "skipped";
+    similarity?: number | null;
+    reason?: string;
+    entryId?: string;
+    embeddingTokens?: number | null;
+  };
   /** Prompt-cache findings for this call: kinds and hashes, no text. */
   promptFindings?: Record<string, unknown>;
 }

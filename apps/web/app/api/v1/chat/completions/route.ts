@@ -4,6 +4,7 @@ import {
   type LoopGuardMode,
   type SecretGuardMode,
 } from "../../../../../src/proxy/handler";
+import { isDemoReadOnly } from "../../../../../src/lib/auth";
 import { checkGuardrails } from "../../../../../src/guardrails/load";
 import { writeTrace } from "../../../../../src/proxy/trace";
 import { embedWithCallerKey, lookupNearest, recordHit, saveEntry } from "../../../../../src/semantic-cache/store";
@@ -18,7 +19,7 @@ const cacheTtlHours = Number(process.env.SEMANTIC_CACHE_TTL_HOURS) || 24;
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-export const POST = createChatCompletionsHandler({
+const handler = createChatCompletionsHandler({
   fetch: (input, init) => fetch(input, init),
   upstreamBaseUrl,
   semanticCache:
@@ -50,3 +51,20 @@ export const POST = createChatCompletionsHandler({
   logError: (message, error) =>
     console.error(`[tokenlens] ${message}:`, error instanceof Error ? error.message : error),
 });
+
+export async function POST(request: Request): Promise<Response> {
+  if (isDemoReadOnly()) {
+    return Response.json(
+      {
+        error: {
+          message: "This TokenLens deployment is a read-only demo. Run your own instance to proxy calls.",
+          type: "tokenlens_error",
+          code: "demo_read_only",
+        },
+      },
+      { status: 403 },
+    );
+  }
+  return handler(request);
+}
+

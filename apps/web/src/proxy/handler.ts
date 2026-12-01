@@ -68,7 +68,8 @@ export interface ProxyDeps {
   secretGuard?: SecretGuardMode;
   semanticCache?: {
     threshold: number;
-    embed: (text: string, authorization: string) => Promise<number[]>;
+    /** Returns the vector plus the embedding call's own usage, so it can be costed. */
+    embed: (text: string, authorization: string) => Promise<{ embedding: number[]; model: string; tokens: number | null }>;
     lookup: (
       partitionHash: string,
       embedding: number[],
@@ -212,6 +213,8 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
       secrets.length > 0 ? { type: "secret_detected", detail: { mode: sMode, findings: secrets } } : undefined;
     const ragChunks = extractChunks(body);
     let cacheOutcome: TraceRecord["semanticCache"];
+    // Cost of the semantic-cache embedding call, added to this request's cost.
+    let lookupCost: { costMicroUsd: number; priced: boolean } | null = null;
     let saveToCache: (() => Promise<void>) | null = null;
 
     const ragFindingsFor = (status: TraceRecord["status"]): TraceRecord["ragFindings"] => {
@@ -233,7 +236,10 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
         Partial<Pick<TraceRecord, "stopRun">>,
     ): TraceRecord => {
       const model = observer.model ?? requestedModel;
-      const cost = computeCost(model, observer.usage, deps.pricing);
+      const chatCost = computeCost(model, observer.usage, deps.pricing);
+      const cost = lookupCost
+        ? { costMicroUsd: chatCost.costMicroUsd + lookupCost.costMicroUsd, priced: chatCost.priced && lookupCost.priced }
+        : chatCost;
       return {
         ...meta,
         ...extra,
@@ -387,17 +393,21 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
       } else {
         const partitionHash = sha256Hex(eligibility.partitionInput);
         try {
-          const embedding = await cache.embed(eligibility.queryText, authorization);
+          const embedded = await cache.embed(eligibility.queryText, authorization);
+          const embedding = embedded.embedding;
+          lookupCost =
+            embedded.tokens === null
+              ? { costMicroUsd: 0, priced: false }
+              : computeCost(embedded.model, { prompt_tokens: embedded.tokens }, deps.pricing);
           const match = await cache.lookup(partitionHash, embedding);
           if (match && match.similarity >= cache.threshold) {
-            cacheOutcome = { status: "hit", similarity: match.similarity, entryId: match.id };
+            cacheOutcome = { status: "hit", similarity: match.similarity, entryId: match.id, embeddingTokens: embedded.tokens };
             scheduleTrace(() => ({
               ...record({ status: "ok", httpStatus: 200, errorMessage: null }),
               model: match.entry.model,
-              // The chat call was skipped, so it cost nothing. The embedding
-              // lookup is a separate call that is not counted yet.
-              costMicroUsd: 0,
-              priced: true,
+              // The chat call was skipped; the only cost is the embedding lookup.
+              costMicroUsd: lookupCost?.costMicroUsd ?? 0,
+              priced: lookupCost?.priced ?? false,
             }));
             if (cache.recordHit) {
               const recordHit = cache.recordHit;
@@ -412,7 +422,7 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
                 })
               : Response.json(cachedCompletionBody(match.entry, id, created), { headers });
           }
-          cacheOutcome = { status: "miss", similarity: match?.similarity ?? null };
+          cacheOutcome = { status: "miss", similarity: match?.similarity ?? null, embeddingTokens: embedded.tokens };
           saveToCache = async () => {
             const completion = {
               content: observer.content,
