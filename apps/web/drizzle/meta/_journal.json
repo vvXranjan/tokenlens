@@ -15,6 +15,13 @@
       "when": 1795148466201,
       "tag": "0001_runs_started_at_drop_spent",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796114391258,
+      "tag": "0002_proxy_trace_columns",
+      "breakpoints": true
     }
   ]
 }

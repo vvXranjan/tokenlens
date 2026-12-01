@@ -1,0 +1,233 @@
+import { describe, expect, it, vi } from "vitest";
+import { createChatCompletionsHandler, type ProxyDeps } from "../../src/proxy/handler";
+import type { TraceRecord } from "../../src/proxy/trace";
+
+const KEY = "sk-test-secret-key-123";
+const PRICING = {
+  "gpt-test": { inputUsdPerMTok: 1, cachedInputUsdPerMTok: 0.5, outputUsdPerMTok: 2 },
+};
+
+const sse = (obj: unknown) => `data: ${JSON.stringify(obj)}\n\n`;
+const USAGE = {
+  prompt_tokens: 100,
+  completion_tokens: 20,
+  total_tokens: 120,
+  prompt_tokens_details: { cached_tokens: 40 },
+  completion_tokens_details: { reasoning_tokens: 5 },
+};
+const CONTENT_EVENTS =
+  sse({ model: "gpt-test-2025", choices: [{ index: 0, delta: { role: "assistant", content: "Hi" } }], usage: null }) +
+  sse({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { name: "search", arguments: '{"b":2,' } }] } }], usage: null }) +
+  sse({ choices: [{ index: 0, delta: { tool_calls: [{ index: 0, function: { arguments: '"a":1}' } }] } }], usage: null });
+const USAGE_EVENT = sse({ model: "gpt-test-2025", choices: [], usage: USAGE });
+const DONE = "data: [DONE]\n\n";
+
+/** A Response whose body arrives in small pieces, to cross event boundaries. */
+function streamingResponse(text: string, pieceSize = 7, status = 200): Response {
+  const bytes = new TextEncoder().encode(text);
+  let i = 0;
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (i >= bytes.length) return controller.close();
+        controller.enqueue(bytes.slice(i, i + pieceSize));
+        i += pieceSize;
+      },
+    }),
+    { status, headers: { "content-type": "text/event-stream" } },
+  );
+}
+
+function setup(overrides: Partial<ProxyDeps> = {}) {
+  const tasks: (() => Promise<void>)[] = [];
+  const traces: TraceRecord[] = [];
+  const errors: string[] = [];
+  let clock = 1000;
+  const deps: ProxyDeps = {
+    fetch: vi.fn(async () => streamingResponse(CONTENT_EVENTS + USAGE_EVENT + DONE)),
+    upstreamBaseUrl: "https://provider.test/v1/",
+    writeTrace: vi.fn(async (r: TraceRecord) => {
+      traces.push(r);
+    }),
+    schedule: (task) => {
+      tasks.push(task);
+    },
+    now: () => (clock += 10),
+    logError: (message) => errors.push(message),
+    pricing: PRICING,
+    ...overrides,
+  };
+  const POST = createChatCompletionsHandler(deps);
+  const runScheduled = () => Promise.all(tasks.map((t) => t()));
+  return { deps, POST, traces, errors, runScheduled };
+}
+
+function req(body: unknown, headers: Record<string, string> = {}) {
+  return new Request("http://localhost/api/v1/chat/completions", {
+    method: "POST",
+    headers: { authorization: `Bearer ${KEY}`, "content-type": "application/json", ...headers },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+const streamBody = { model: "gpt-test", stream: true, messages: [{ role: "user", content: "hi" }] };
+
+describe("chat completions proxy", () => {
+  it("streams events through unchanged when the client asked for usage", async () => {
+    const { POST } = setup();
+    const res = await POST(req({ ...streamBody, stream_options: { include_usage: true } }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("text/event-stream");
+    expect(await res.text()).toBe(CONTENT_EVENTS + USAGE_EVENT + DONE);
+  });
+
+  it("strips the injected usage chunk when the client did not ask for it", async () => {
+    const { POST } = setup();
+    const res = await POST(req(streamBody));
+    expect(await res.text()).toBe(CONTENT_EVENTS + DONE);
+  });
+
+  it("asks the provider for usage and forwards the key and org headers only", async () => {
+    const { POST, deps } = setup();
+    await (await POST(req(streamBody, { "x-run-id": "r1", "openai-project": "p1", cookie: "c=1" }))).text();
+    const [url, init] = vi.mocked(deps.fetch).mock.calls[0]!;
+    expect(url).toBe("https://provider.test/v1/chat/completions");
+    expect(JSON.parse(init!.body as string).stream_options).toEqual({ include_usage: true });
+    const headers = init!.headers as Headers;
+    expect(headers.get("authorization")).toBe(`Bearer ${KEY}`);
+    expect(headers.get("openai-project")).toBe("p1");
+    expect(headers.get("cookie")).toBeNull();
+    expect(headers.get("x-run-id")).toBeNull();
+  });
+
+  it("records provider usage, cost, tool calls and run headers after the stream ends", async () => {
+    const { POST, traces, runScheduled } = setup();
+    const res = await POST(
+      req(streamBody, { "x-run-id": "run-42", "x-agent-name": "orchestrator", "x-step-id": "3" }),
+    );
+    await res.text();
+    await runScheduled();
+    expect(traces).toHaveLength(1);
+    const t = traces[0]!;
+    expect(t).toMatchObject({
+      externalRunId: "run-42",
+      agentName: "orchestrator",
+      stepId: "3",
+      provider: "openai",
+      model: "gpt-test-2025",
+      status: "ok",
+      httpStatus: 200,
+      errorMessage: null,
+      usage: USAGE,
+      costMicroUsd: 120,
+      priced: true,
+    });
+    expect(t.toolCalls).toHaveLength(1);
+    expect(t.toolCalls[0]!.toolName).toBe("search");
+    expect(t.promptHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(t.timeToFirstTokenMs).toBeGreaterThan(0);
+    expect(JSON.stringify(t)).not.toContain(KEY);
+  });
+
+  it("waits for the stream to finish before writing the trace", async () => {
+    const { POST, traces, runScheduled } = setup();
+    const res = await POST(req(streamBody));
+    const pending = runScheduled();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(traces).toHaveLength(0);
+    await res.text();
+    await pending;
+    expect(traces).toHaveLength(1);
+  });
+
+  it("rejects a missing key without calling the provider", async () => {
+    const { POST, deps, runScheduled, traces } = setup();
+    const res = await POST(
+      new Request("http://localhost/x", { method: "POST", body: JSON.stringify(streamBody) }),
+    );
+    expect(res.status).toBe(401);
+    expect((await res.json()).error.code).toBe("missing_api_key");
+    expect(deps.fetch).not.toHaveBeenCalled();
+    await runScheduled();
+    expect(traces).toHaveLength(0);
+  });
+
+  it("rejects invalid JSON", async () => {
+    const { POST } = setup();
+    const res = await POST(req("{not json"));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe("invalid_json");
+  });
+
+  it("passes provider errors through and records them", async () => {
+    const errorBody = JSON.stringify({ error: { message: "Rate limit reached", type: "rate_limit" } });
+    const { POST, traces, runScheduled } = setup({
+      fetch: vi.fn(async () => new Response(errorBody, { status: 429, headers: { "content-type": "application/json" } })),
+    });
+    const res = await POST(req(streamBody));
+    expect(res.status).toBe(429);
+    expect(await res.text()).toBe(errorBody);
+    await runScheduled();
+    expect(traces[0]).toMatchObject({ status: "error", httpStatus: 429, errorMessage: "Rate limit reached", priced: false });
+  });
+
+  it("returns 502 when the provider is unreachable", async () => {
+    const { POST, traces, runScheduled } = setup({
+      fetch: vi.fn(async () => {
+        throw new TypeError("fetch failed");
+      }),
+    });
+    const res = await POST(req(streamBody));
+    expect(res.status).toBe(502);
+    expect((await res.json()).error.code).toBe("upstream_unreachable");
+    await runScheduled();
+    expect(traces[0]).toMatchObject({ status: "error", httpStatus: null });
+  });
+
+  it("does not break the response when the trace write fails", async () => {
+    const { POST, errors, runScheduled } = setup({
+      writeTrace: vi.fn(async () => {
+        throw new Error("connection refused");
+      }),
+    });
+    const res = await POST(req(streamBody));
+    expect(await res.text()).toBe(CONTENT_EVENTS + DONE);
+    await expect(runScheduled()).resolves.toBeDefined();
+    expect(errors).toEqual(["trace write failed"]);
+  });
+
+  it("handles non-streaming responses and returns the body unchanged", async () => {
+    const body = JSON.stringify({
+      model: "gpt-test",
+      choices: [{ message: { role: "assistant", content: "ok" } }],
+      usage: { prompt_tokens: 10, completion_tokens: 5 },
+    });
+    const { POST, deps, traces, runScheduled } = setup({
+      fetch: vi.fn(async () => new Response(body, { status: 200, headers: { "content-type": "application/json" } })),
+    });
+    const res = await POST(req({ model: "gpt-test", messages: [] }));
+    expect(await res.text()).toBe(body);
+    const sent = JSON.parse(vi.mocked(deps.fetch).mock.calls[0]![1]!.body as string);
+    expect(sent.stream_options).toBeUndefined();
+    await runScheduled();
+    // 10*1 + 5*2
+    expect(traces[0]).toMatchObject({ status: "ok", costMicroUsd: 20, priced: true, timeToFirstTokenMs: null });
+  });
+
+  it("marks cost unknown when the stream carries no usage", async () => {
+    const { POST, traces, runScheduled } = setup({
+      fetch: vi.fn(async () => streamingResponse(CONTENT_EVENTS + DONE)),
+    });
+    await (await POST(req(streamBody))).text();
+    await runScheduled();
+    expect(traces[0]).toMatchObject({ status: "ok", priced: false, costMicroUsd: 0, errorMessage: "provider sent no usage; cost unknown" });
+  });
+
+  it("records a client disconnect", async () => {
+    const { POST, traces, runScheduled } = setup();
+    const res = await POST(req(streamBody));
+    await res.body!.cancel();
+    await runScheduled();
+    expect(traces[0]).toMatchObject({ status: "error", errorMessage: "client disconnected" });
+  });
+});

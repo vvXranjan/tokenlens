@@ -1,15 +1,18 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after } from "next/server";
+import { createChatCompletionsHandler } from "../../../../../src/proxy/handler";
+import { writeTrace } from "../../../../../src/proxy/trace";
 
-export async function POST(_request: NextRequest) {
-  return NextResponse.json(
-    {
-      error: {
-        message:
-          "TokenLens proxy is not implemented yet. Streaming, token counting, and cost logging land in a later step.",
-        type: "not_implemented",
-        code: "proxy_not_implemented",
-      },
-    },
-    { status: 501 },
-  );
-}
+// pg needs the Node.js runtime. 300s is the Hobby maximum on Vercel Fluid
+// compute (Pro can go higher); long agent streams past this get cut off.
+export const runtime = "nodejs";
+export const maxDuration = 300;
+
+export const POST = createChatCompletionsHandler({
+  fetch: (input, init) => fetch(input, init),
+  upstreamBaseUrl: process.env.OPENAI_BASE_URL ?? "https://api.openai.com/v1",
+  writeTrace,
+  schedule: (task) => after(task),
+  now: () => Date.now(),
+  logError: (message, error) =>
+    console.error(`[tokenlens] ${message}:`, error instanceof Error ? error.message : error),
+});

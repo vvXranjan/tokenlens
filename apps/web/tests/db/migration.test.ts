@@ -86,3 +86,18 @@ describe("0001_runs_started_at_drop_spent.sql", () => {
     expect(sql1).toContain('ALTER TABLE "budgets" DROP COLUMN "spent_micro_usd"');
   });
 });
+
+describe("0002_proxy_trace_columns.sql", () => {
+  const sql2 = readFileSync(
+    fileURLToPath(new URL("../../drizzle/0002_proxy_trace_columns.sql", import.meta.url)),
+    "utf8",
+  );
+
+  it("adds requests.priced defaulting to false", () => {
+    expect(sql2).toContain('ALTER TABLE "requests" ADD COLUMN "priced" boolean DEFAULT false NOT NULL');
+  });
+
+  it("makes external_run_id unique so the proxy can upsert runs by X-Run-Id", () => {
+    expect(sql2).toContain('CREATE UNIQUE INDEX "uq_runs_external_run_id" ON "runs"');
+  });
+});

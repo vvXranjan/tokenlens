@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -68,6 +69,9 @@ export const runs = pgTable(
   (table) => [
     index("idx_runs_agent_name").on(table.agentName),
     index("idx_runs_started_at").on(table.startedAt),
+    // Lets the proxy upsert a run by the caller's X-Run-Id. Postgres allows
+    // many NULLs in a unique index, so header-less runs are unaffected.
+    uniqueIndex("uq_runs_external_run_id").on(table.externalRunId),
   ],
 );
 
@@ -105,6 +109,9 @@ export const requests = pgTable(
     costMicroUsd: bigint("cost_micro_usd", { mode: "number" })
       .notNull()
       .default(0),
+    // False when the model has no verified price in src/proxy/pricing.ts or
+    // the provider sent no usage; cost_micro_usd is then 0, not a real cost.
+    priced: boolean("priced").notNull().default(false),
 
     latencyMs: integer("latency_ms"),
     timeToFirstTokenMs: integer("time_to_first_token_ms"),

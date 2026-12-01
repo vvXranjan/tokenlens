@@ -1,0 +1,116 @@
+// Incremental parsing of OpenAI-style server-sent events.
+// Events are kept as raw strings (terminator included) so the proxy can
+// forward them byte-for-byte.
+
+export interface OpenAIUsage {
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  total_tokens?: number;
+  prompt_tokens_details?: { cached_tokens?: number } | null;
+  completion_tokens_details?: { reasoning_tokens?: number } | null;
+}
+
+export interface ObservedToolCall {
+  name: string;
+  arguments: string;
+}
+
+const EVENT_BOUNDARY = /\r?\n\r?\n/g;
+
+/** Splits a buffer into complete events. `rest` is the incomplete tail. */
+export function splitSseEvents(buffer: string): { events: string[]; rest: string } {
+  const events: string[] = [];
+  let start = 0;
+  EVENT_BOUNDARY.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = EVENT_BOUNDARY.exec(buffer)) !== null) {
+    const end = match.index + match[0].length;
+    events.push(buffer.slice(start, end));
+    start = end;
+  }
+  return { events, rest: buffer.slice(start) };
+}
+
+/** Joined `data:` payload of one event, or null if it has none. */
+export function eventData(rawEvent: string): string | null {
+  const lines = rawEvent.split(/\r?\n/).filter((l) => l.startsWith("data:"));
+  if (lines.length === 0) return null;
+  return lines
+    .map((l) => {
+      const v = l.slice(5);
+      return v.startsWith(" ") ? v.slice(1) : v;
+    })
+    .join("\n");
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/** The extra final chunk OpenAI sends when include_usage is on. */
+export function isUsageOnlyChunk(chunk: unknown): boolean {
+  return (
+    isRecord(chunk) &&
+    Array.isArray(chunk.choices) &&
+    chunk.choices.length === 0 &&
+    isRecord(chunk.usage)
+  );
+}
+
+/**
+ * Collects what TokenLens needs from a completion: model, provider usage,
+ * time of the first non-empty chunk, and tool calls the model emitted.
+ * Works for both streamed chunks and a non-streamed response body.
+ */
+export class CompletionObserver {
+  model: string | undefined;
+  usage: OpenAIUsage | undefined;
+  firstChunkAt: number | undefined;
+  private readonly tools = new Map<string, ObservedToolCall>();
+
+  observeChunk(chunk: unknown, now: number): void {
+    if (!isRecord(chunk)) return;
+    if (typeof chunk.model === "string") this.model ??= chunk.model;
+    if (isRecord(chunk.usage)) this.usage = chunk.usage as OpenAIUsage;
+    if (!Array.isArray(chunk.choices)) return;
+    if (chunk.choices.length > 0) this.firstChunkAt ??= now;
+    for (const choice of chunk.choices) {
+      if (!isRecord(choice) || !isRecord(choice.delta)) continue;
+      const calls = choice.delta.tool_calls;
+      if (!Array.isArray(calls)) continue;
+      for (const call of calls) {
+        if (!isRecord(call)) continue;
+        const key = `${String(choice.index ?? 0)}:${String(call.index ?? 0)}`;
+        const fn = isRecord(call.function) ? call.function : {};
+        const entry = this.tools.get(key) ?? { name: "", arguments: "" };
+        if (typeof fn.name === "string") entry.name += fn.name;
+        if (typeof fn.arguments === "string") entry.arguments += fn.arguments;
+        this.tools.set(key, entry);
+      }
+    }
+  }
+
+  observeBody(body: unknown): void {
+    if (!isRecord(body)) return;
+    if (typeof body.model === "string") this.model = body.model;
+    if (isRecord(body.usage)) this.usage = body.usage as OpenAIUsage;
+    if (!Array.isArray(body.choices)) return;
+    body.choices.forEach((choice, ci) => {
+      if (!isRecord(choice) || !isRecord(choice.message)) return;
+      const calls = choice.message.tool_calls;
+      if (!Array.isArray(calls)) return;
+      calls.forEach((call, ti) => {
+        if (!isRecord(call) || !isRecord(call.function)) return;
+        this.tools.set(`${ci}:${ti}`, {
+          name: typeof call.function.name === "string" ? call.function.name : "",
+          arguments:
+            typeof call.function.arguments === "string" ? call.function.arguments : "",
+        });
+      });
+    });
+  }
+
+  toolCalls(): ObservedToolCall[] {
+    return [...this.tools.values()].filter((t) => t.name.length > 0);
+  }
+}
