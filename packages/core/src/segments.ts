@@ -1,5 +1,8 @@
 import { asMessages, looksLikeError, messageText } from "./messages";
 
+const DOC_TAGS = /<doc\b[^>]*>[\s\S]*?<\/doc>/gi;
+const RAG_NAMES = new Set(["rag", "retrieval", "context"]);
+
 export type SegmentType =
   | "system"
   | "tool_schema"
@@ -41,8 +44,9 @@ function stableJson(value: unknown): string {
  * - system: system and developer messages
  * - tool_output: tool results; retry_error if the result is clearly an error
  * - history: user and assistant turns, including tool-call arguments
- * rag_chunk is not inferred from text (too error-prone); it stays empty
- * until callers can mark retrieved content explicitly.
+ * - rag_chunk: messages named "rag"/"retrieval"/"context" and any
+ *   <doc ...>...</doc> blocks (callers mark retrieval explicitly; it is
+ *   never guessed from the text)
  */
 export function segmentPrompt(
   body: Record<string, unknown>,
@@ -56,7 +60,16 @@ export function segmentPrompt(
   }
 
   for (const m of asMessages(body.messages)) {
-    const text = messageText(m.content);
+    let text = messageText(m.content);
+    if (typeof m.name === "string" && RAG_NAMES.has(m.name.toLowerCase())) {
+      parts.push({ type: "rag_chunk", text });
+      continue;
+    }
+    const docs = text.match(DOC_TAGS);
+    if (docs) {
+      parts.push({ type: "rag_chunk", text: docs.join("\n") });
+      text = text.replace(DOC_TAGS, "").trim();
+    }
     switch (m.role) {
       case "system":
       case "developer":

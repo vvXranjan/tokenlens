@@ -1,5 +1,9 @@
 import {
   type CachedCompletion,
+  detectSecrets,
+  estimateTokens,
+  evaluateRag,
+  extractChunks,
   analyzePromptPrefix,
   cachedCompletionBody,
   cachedCompletionStream,
@@ -56,6 +60,12 @@ export interface ProxyDeps {
    * 'X-TokenLens-Semantic-Cache: on'. The threshold should come from the
    * Cache lab experiment; there is deliberately no default.
    */
+  /**
+   * Likely secrets (API keys, private keys, passwords) in the prompt.
+   * flag (default): record an incident, forward the call. block: refuse
+   * the call. off: skip. X-TokenLens-Secret-Guard can only lower it.
+   */
+  secretGuard?: SecretGuardMode;
   semanticCache?: {
     threshold: number;
     embed: (text: string, authorization: string) => Promise<number[]>;
@@ -81,6 +91,16 @@ const GUARDRAIL_OUTCOME: Record<
 };
 
 export type LoopGuardMode = "enforce" | "monitor" | "off";
+export type SecretGuardMode = "block" | "flag" | "off";
+const SECRET_LEVEL: Record<SecretGuardMode, number> = { off: 0, flag: 1, block: 2 };
+
+function secretMode(configured: SecretGuardMode, header: string | null): SecretGuardMode {
+  const requested = header?.trim().toLowerCase();
+  if (requested === "off" || requested === "flag" || requested === "block") {
+    return SECRET_LEVEL[requested] < SECRET_LEVEL[configured] ? requested : configured;
+  }
+  return configured;
+}
 const GUARD_LEVEL: Record<LoopGuardMode, number> = { off: 0, monitor: 1, enforce: 2 };
 
 function guardMode(configured: LoopGuardMode, header: string | null): LoopGuardMode {
@@ -186,8 +206,27 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
         ? null
         : detectLoop(stepsFromMessages(body.messages, normalizedArgsHash, sha256Hex));
     const incident = verdict?.tripped ? loopIncident(verdict, mode) : undefined;
+    const sMode = secretMode(deps.secretGuard ?? "flag", request.headers.get("x-tokenlens-secret-guard"));
+    const secrets = sMode === "off" ? [] : detectSecrets(body);
+    const secretIncident: TraceRecord["incident"] =
+      secrets.length > 0 ? { type: "secret_detected", detail: { mode: sMode, findings: secrets } } : undefined;
+    const ragChunks = extractChunks(body);
     let cacheOutcome: TraceRecord["semanticCache"];
     let saveToCache: (() => Promise<void>) | null = null;
+
+    const ragFindingsFor = (status: TraceRecord["status"]): TraceRecord["ragFindings"] => {
+      if (ragChunks.length === 0 || status !== "ok" || observer.content.trim().length === 0) return undefined;
+      const report = evaluateRag(ragChunks, observer.content);
+      return {
+        version: 1,
+        ...report,
+        chunks: report.chunks.map((c) => ({
+          ...c,
+          estimatedTokens: estimateTokens(ragChunks[c.index]!.text),
+          contentHash: sha256Hex(ragChunks[c.index]!.text),
+        })),
+      };
+    };
 
     const record = (
       extra: Pick<TraceRecord, "status" | "httpStatus" | "errorMessage"> &
@@ -218,6 +257,8 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
           contentHash: sha256Hex(seg.text),
         })),
         incident,
+        extraIncidents: secretIncident ? [secretIncident] : undefined,
+        ragFindings: ragFindingsFor(extra.status),
         promptFindings: { ...analyzePromptPrefix(body, sha256Hex) },
         semanticCache: cacheOutcome,
       };
@@ -260,6 +301,26 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
             type: "tokenlens_error",
             code: "loop_detected",
             loop: incident.detail,
+          },
+        },
+        { status: 422 },
+      );
+    }
+
+    if (secretIncident && sMode === "block") {
+      scheduleTrace(() => ({
+        ...record({ status: "blocked_secret", httpStatus: 422, errorMessage: "likely secret in prompt" }),
+        incident: secretIncident,
+        extraIncidents: undefined,
+      }));
+      return Response.json(
+        {
+          error: {
+            message:
+              "TokenLens blocked this call: the prompt looks like it contains a secret (API key, private key or password). Remove it and retry.",
+            type: "tokenlens_error",
+            code: "secret_detected",
+            secrets: secrets.map(({ kind, where }) => ({ kind, where })),
           },
         },
         { status: 422 },

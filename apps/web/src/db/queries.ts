@@ -1,4 +1,4 @@
-import { asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "./client";
 import { incidents, requests, runs, tokenSegments } from "./schema";
 
@@ -106,6 +106,21 @@ export async function recentIncidents(limit = 50) {
     .from(incidents)
     .innerJoin(runs, eq(runs.id, incidents.runId))
     .orderBy(desc(incidents.createdAt))
+    .limit(limit);
+}
+
+export async function recentRagRequests(limit = 200) {
+  return getDb()
+    .select({
+      id: requests.id,
+      runId: requests.runId,
+      agentName: requests.agentName,
+      createdAt: requests.createdAt,
+      ragFindings: requests.ragFindings,
+    })
+    .from(requests)
+    .where(isNotNull(requests.ragFindings))
+    .orderBy(desc(requests.createdAt))
     .limit(limit);
 }
 

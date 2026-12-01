@@ -31,6 +31,7 @@ export const requestStatus = pgEnum("request_status", [
   "blocked_tool_denied",
   "blocked_loop",
   "blocked_approval",
+  "blocked_secret",
 ]);
 
 // Mirrors the waste-report segment types in docs/HANDOFF.md §4.2.
@@ -124,6 +125,8 @@ export const requests = pgTable(
     promptFindings: jsonb("prompt_findings"),
     // Semantic cache outcome for this call: hit/miss/skipped (+ similarity).
     semanticCache: jsonb("semantic_cache"),
+    // RAG check for this call: per-chunk used/unused and PASS/FLAG counts (no text).
+    ragFindings: jsonb("rag_findings"),
 
     latencyMs: integer("latency_ms"),
     timeToFirstTokenMs: integer("time_to_first_token_ms"),

@@ -40,6 +40,10 @@ export function IncidentSignals({ detail, type }: { detail: unknown; type?: stri
       </span>
     );
   }
+  if (type === "secret_detected" && Array.isArray(d.findings)) {
+    const list = (d.findings as { kind: string; where: string }[]).map((f) => `${f.kind.replace(/_/g, " ")} in ${f.where.replace("_", " ")}`);
+    return <span>{list.join(", ")}</span>;
+  }
   if (type === "approval_required") return <span>Spent {usd(d.spentMicroUsd)}, threshold {usd(d.thresholdMicroUsd)}</span>;
   return <span className="note">—</span>;
 }

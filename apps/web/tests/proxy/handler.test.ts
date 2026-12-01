@@ -516,5 +516,93 @@ describe("chat completions proxy", () => {
       expect(semanticCache.save).not.toHaveBeenCalled();
     });
   });
+
+  describe("secret guard", () => {
+    const leaky = {
+      ...streamBody,
+      messages: [{ role: "user", content: "Why does this fail? postgresql://app:hunter22pass@db.example.com/prod" }],
+    };
+
+    it("flags by default: forwards the call and records kinds only", async () => {
+      const { POST, deps, traces, runScheduled } = setup();
+      const res = await POST(req(leaky));
+      expect(res.status).toBe(200);
+      await res.text();
+      expect(deps.fetch).toHaveBeenCalledOnce();
+      await runScheduled();
+      expect(traces[0]!.extraIncidents).toEqual([
+        { type: "secret_detected", detail: { mode: "flag", findings: [{ kind: "db_url_with_password", where: "user", count: 1 }] } },
+      ]);
+      expect(JSON.stringify(traces[0])).not.toContain("hunter22pass");
+    });
+
+    it("blocks when configured, without calling the provider", async () => {
+      const { POST, deps, traces, runScheduled } = setup({ secretGuard: "block" });
+      const res = await POST(req(leaky));
+      expect(res.status).toBe(422);
+      const body = await res.json();
+      expect(body.error).toMatchObject({ code: "secret_detected", secrets: [{ kind: "db_url_with_password", where: "user" }] });
+      expect(JSON.stringify(body)).not.toContain("hunter22pass");
+      expect(deps.fetch).not.toHaveBeenCalled();
+      await runScheduled();
+      expect(traces[0]).toMatchObject({ status: "blocked_secret", incident: { type: "secret_detected" } });
+    });
+
+    it("lets a request lower the guard but not raise it", async () => {
+      const lowered = setup({ secretGuard: "block" });
+      expect((await lowered.POST(req(leaky, { "x-tokenlens-secret-guard": "flag" }))).status).toBe(200);
+      const off = setup({ secretGuard: "off" });
+      const res = await off.POST(req(leaky, { "x-tokenlens-secret-guard": "block" }));
+      expect(res.status).toBe(200);
+      await res.text();
+      await off.runScheduled();
+      expect(off.traces[0]!.extraIncidents).toBeUndefined();
+    });
+  });
+
+  describe("RAG check", () => {
+    const doc = (id: string, text: string) => `<doc id="${id}">${text}</doc>`;
+    const ragBody = {
+      model: "gpt-test",
+      stream: true,
+      messages: [
+        {
+          role: "system",
+          content:
+            "Answer from the documents.\n" +
+            doc("refunds", "Refunds are issued to the original payment method within 5 business days after the return is received.") +
+            doc("shipping", "Standard shipping takes 3 to 7 business days. Express shipping arrives in 1 to 2 days."),
+        },
+        { role: "user", content: "How long do refunds take?" },
+      ],
+    };
+    const answerEvents =
+      sse({ model: "gpt-test", choices: [{ index: 0, delta: { content: "Refunds go to the original payment method within 5 business days after the return is received." } }] }) +
+      sse({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }) +
+      USAGE_EVENT +
+      DONE;
+
+    it("records which retrieved chunks the answer used, with no text", async () => {
+      const { POST, traces, runScheduled } = setup({ fetch: vi.fn(async () => streamingResponse(answerEvents)) });
+      await (await POST(req(ragBody))).text();
+      await runScheduled();
+      const rag = traces[0]!.ragFindings as { chunks: { id: string; used: boolean; estimatedTokens: number; contentHash: string }[]; passSentences: number };
+      expect(rag.chunks.map((c) => [c.id, c.used])).toEqual([
+        ["refunds", true],
+        ["shipping", false],
+      ]);
+      expect(rag.chunks[1]!.estimatedTokens).toBeGreaterThan(0);
+      expect(rag.passSentences).toBe(1);
+      expect(JSON.stringify(rag)).not.toContain("Express shipping");
+      expect(traces[0]!.segments.map((s) => s.type)).toContain("rag_chunk");
+    });
+
+    it("skips the check when nothing is marked as retrieval", async () => {
+      const { POST, traces, runScheduled } = setup();
+      await (await POST(req(streamBody))).text();
+      await runScheduled();
+      expect(traces[0]!.ragFindings).toBeUndefined();
+    });
+  });
 });
 

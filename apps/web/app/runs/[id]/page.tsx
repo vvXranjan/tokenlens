@@ -13,6 +13,7 @@ import {
   isUuid,
 } from "../../../src/lib/format";
 import { IncidentSignals } from "../../../src/lib/incident-signals";
+import { summarizeRag } from "../../../src/lib/rag-summary";
 import { cacheForRun } from "../../../src/lib/run-cache";
 import { wasteForRun } from "../../../src/lib/run-waste";
 
@@ -27,6 +28,8 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   const { run, requests, segments, incidents } = result.data;
   const waste = wasteForRun(requests, segments);
   const cache = cacheForRun(requests, segments);
+  const ragRows = requests.map((r) => r.ragFindings).filter((f) => f !== null);
+  const rag = summarizeRag(ragRows);
   const totalCost = requests.reduce((a, r) => a + r.costMicroUsd, 0);
   const segmentTotal = Object.values(waste.bySegment).reduce((a, b) => a + (b ?? 0), 0);
 
@@ -60,6 +63,16 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
               <IncidentSignals detail={i.detail} type={i.type} />
             </div>
           ))}
+        </>
+      )}
+
+      {ragRows.length > 0 && (
+        <>
+          <h2>Retrieval (RAG)</h2>
+          <p className="note">
+            {rag.unusedChunks} of {rag.chunks} retrieved chunks were not used by the answer (~{formatTokens(rag.unusedTokens)} tokens).{" "}
+            {rag.flaggedSentences} of {rag.sentences} answer sentences had no supporting chunk (FLAG). Word-overlap check, not a judge.
+          </p>
         </>
       )}
 

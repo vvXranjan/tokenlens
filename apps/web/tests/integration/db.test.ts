@@ -158,4 +158,19 @@ describe("dashboard queries against real Postgres", () => {
     await writeTrace(trace({ incident: { type: "tool_denied", detail: { deniedTools: ["shell"] } } }));
     expect(await overviewTotals()).toMatchObject({ incidents: 2, loopIncidents: 1 });
   });
+
+  it("stores several incidents on one call and the RAG findings", async () => {
+    await writeTrace(
+      trace({
+        incident: { type: "loop_detected", detail: {} },
+        extraIncidents: [{ type: "secret_detected", detail: { findings: [{ kind: "jwt", where: "user", count: 1 }] } }],
+        ragFindings: { version: 1, usedChunks: 1 },
+      }),
+    );
+    const types = (await recentIncidents()).map((i) => i.type).sort();
+    expect(types).toEqual(["loop_detected", "secret_detected"]);
+    const [run] = await db.select().from(runs);
+    expect((await runDetail(run!.id))!.requests[0]!.ragFindings).toEqual({ version: 1, usedChunks: 1 });
+  });
 });
+

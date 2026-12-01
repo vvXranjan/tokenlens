@@ -40,7 +40,7 @@ export default async function IncidentsPage() {
                 </td>
                 <td>{i.agentName}</td>
                 <td>
-                  {(i.detail as { mode?: string } | null)?.mode === "monitor" ? (
+                  {["monitor", "flag"].includes(String((i.detail as { mode?: string } | null)?.mode)) ? (
                     <span className="badge">flagged</span>
                   ) : (
                     <span className="badge bad">blocked</span>

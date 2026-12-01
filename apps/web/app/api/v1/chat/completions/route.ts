@@ -1,5 +1,9 @@
 import { after } from "next/server";
-import { createChatCompletionsHandler, type LoopGuardMode } from "../../../../../src/proxy/handler";
+import {
+  createChatCompletionsHandler,
+  type LoopGuardMode,
+  type SecretGuardMode,
+} from "../../../../../src/proxy/handler";
 import { checkGuardrails } from "../../../../../src/guardrails/load";
 import { writeTrace } from "../../../../../src/proxy/trace";
 import { embedWithCallerKey, lookupNearest, recordHit, saveEntry } from "../../../../../src/semantic-cache/store";
@@ -36,6 +40,9 @@ export const POST = createChatCompletionsHandler({
   schedule: (task) => after(task),
   now: () => Date.now(),
   guardrails: (input) => checkGuardrails(input),
+  secretGuard: (["block", "flag", "off"] as const).includes(process.env.SECRET_GUARD as SecretGuardMode)
+    ? (process.env.SECRET_GUARD as SecretGuardMode)
+    : "flag",
   guardrailsFailMode: process.env.GUARDRAILS_FAIL_MODE === "closed" ? "closed" : "open",
   loopGuard: (["enforce", "monitor", "off"] as const).includes(process.env.LOOP_GUARD as LoopGuardMode)
     ? (process.env.LOOP_GUARD as LoopGuardMode)
