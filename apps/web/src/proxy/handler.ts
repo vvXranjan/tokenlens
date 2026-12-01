@@ -1,4 +1,5 @@
-import { normalizedArgsHash, promptHash } from "./hash";
+import { detectLoop, segmentPrompt, stepsFromMessages, type LoopVerdict } from "@tokenlens/core";
+import { normalizedArgsHash, promptHash, sha256Hex } from "./hash";
 import { computeCost, type ModelPrice } from "./pricing";
 import {
   CompletionObserver,
@@ -18,6 +19,36 @@ export interface ProxyDeps {
   now: () => number;
   logError: (message: string, error?: unknown) => void;
   pricing?: Record<string, ModelPrice>;
+  /**
+   * enforce: block a looping run before it reaches the provider.
+   * monitor: record the incident but let the call through.
+   * off: skip the check. Callers can lower this per request with the
+   * X-TokenLens-Loop-Guard header, never raise it.
+   */
+  loopGuard?: LoopGuardMode;
+}
+
+export type LoopGuardMode = "enforce" | "monitor" | "off";
+const GUARD_LEVEL: Record<LoopGuardMode, number> = { off: 0, monitor: 1, enforce: 2 };
+
+function guardMode(configured: LoopGuardMode, header: string | null): LoopGuardMode {
+  const requested = header?.trim().toLowerCase();
+  if (requested === "off" || requested === "monitor" || requested === "enforce") {
+    return GUARD_LEVEL[requested] < GUARD_LEVEL[configured] ? requested : configured;
+  }
+  return configured;
+}
+
+function loopIncident(verdict: LoopVerdict, mode: LoopGuardMode) {
+  return {
+    type: "loop_detected" as const,
+    detail: {
+      mode,
+      score: verdict.score,
+      reason: verdict.reason,
+      signals: verdict.signals.filter((s) => s.ratio > 0),
+    },
+  };
 }
 
 // Headers copied to the provider. Everything else (cookies, X-Run-Id, ...)
@@ -97,8 +128,16 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
     const startedAt = deps.now();
     const observer = new CompletionObserver();
 
+    const mode = guardMode(deps.loopGuard ?? "enforce", request.headers.get("x-tokenlens-loop-guard"));
+    const verdict =
+      mode === "off"
+        ? null
+        : detectLoop(stepsFromMessages(body.messages, normalizedArgsHash, sha256Hex));
+    const incident = verdict?.tripped ? loopIncident(verdict, mode) : undefined;
+
     const record = (
-      extra: Pick<TraceRecord, "status" | "httpStatus" | "errorMessage">,
+      extra: Pick<TraceRecord, "status" | "httpStatus" | "errorMessage"> &
+        Partial<Pick<TraceRecord, "stopRun">>,
     ): TraceRecord => {
       const model = observer.model ?? requestedModel;
       const cost = computeCost(model, observer.usage, deps.pricing);
@@ -118,6 +157,13 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
           toolName: t.name,
           normalizedArgsHash: normalizedArgsHash(t.arguments),
         })),
+        segments: segmentPrompt(body).map((seg) => ({
+          type: seg.type,
+          position: seg.position,
+          estimatedTokenCount: seg.estimatedTokens,
+          contentHash: sha256Hex(seg.text),
+        })),
+        incident,
       };
     };
 
@@ -131,6 +177,29 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
         }
       });
     };
+
+    if (incident && mode === "enforce") {
+      scheduleTrace(() =>
+        record({
+          status: "blocked_loop",
+          httpStatus: 422,
+          errorMessage: `loop detected (${verdict?.reason})`,
+          stopRun: "stopped_loop",
+        }),
+      );
+      return Response.json(
+        {
+          error: {
+            message:
+              "TokenLens stopped this run: the agent is repeating itself. The call was not sent to the provider. Change the approach, or send 'X-TokenLens-Loop-Guard: monitor' to continue anyway.",
+            type: "tokenlens_error",
+            code: "loop_detected",
+            loop: incident.detail,
+          },
+        },
+        { status: 422 },
+      );
+    }
 
     let upstream: Response;
     try {

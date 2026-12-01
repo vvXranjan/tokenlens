@@ -230,4 +230,87 @@ describe("chat completions proxy", () => {
     await runScheduled();
     expect(traces[0]).toMatchObject({ status: "error", errorMessage: "client disconnected" });
   });
+
+  describe("loop guard", () => {
+    const stuck = (): unknown[] => {
+      const messages: unknown[] = [{ role: "user", content: "deploy it" }];
+      for (let i = 0; i < 4; i++) {
+        messages.push(
+          { role: "assistant", content: null, tool_calls: [{ id: `c${i}`, type: "function", function: { name: "deploy", arguments: '{"env":"prod"}' } }] },
+          { role: "tool", tool_call_id: `c${i}`, content: "Error: permission denied" },
+        );
+      }
+      return messages;
+    };
+    const looping = { model: "gpt-test", stream: true, messages: stuck() };
+
+    it("blocks a looping run before calling the provider and records why", async () => {
+      const { POST, deps, traces, runScheduled } = setup();
+      const res = await POST(req(looping, { "x-run-id": "r9" }));
+      expect(res.status).toBe(422);
+      const body = await res.json();
+      expect(body.error.code).toBe("loop_detected");
+      expect(body.error.loop.signals.map((s: { type: string }) => s.type)).toContain("cycle");
+      expect(deps.fetch).not.toHaveBeenCalled();
+      await runScheduled();
+      expect(traces[0]).toMatchObject({
+        externalRunId: "r9",
+        status: "blocked_loop",
+        httpStatus: 422,
+        stopRun: "stopped_loop",
+        incident: { type: "loop_detected", detail: { mode: "enforce" } },
+      });
+    });
+
+    it("lets the call through in monitor mode but still records the incident", async () => {
+      const { POST, deps, traces, runScheduled } = setup({ loopGuard: "monitor" });
+      const res = await POST(req(looping));
+      expect(res.status).toBe(200);
+      await res.text();
+      expect(deps.fetch).toHaveBeenCalledOnce();
+      await runScheduled();
+      expect(traces[0]).toMatchObject({ status: "ok", incident: { detail: { mode: "monitor" } } });
+      expect(traces[0]!.stopRun).toBeUndefined();
+    });
+
+    it("lets a request lower the guard with a header but never raise it", async () => {
+      const lowered = setup();
+      const res = await lowered.POST(req(looping, { "x-tokenlens-loop-guard": "monitor" }));
+      expect(res.status).toBe(200);
+      await res.text();
+
+      const raised = setup({ loopGuard: "off" });
+      const res2 = await raised.POST(req(looping, { "x-tokenlens-loop-guard": "enforce" }));
+      expect(res2.status).toBe(200);
+      await res2.text();
+      await raised.runScheduled();
+      expect(raised.traces[0]!.incident).toBeUndefined();
+    });
+
+    it("does not trip on a healthy conversation", async () => {
+      const { POST, traces, runScheduled } = setup();
+      await (await POST(req(streamBody))).text();
+      await runScheduled();
+      expect(traces[0]!.incident).toBeUndefined();
+    });
+  });
+
+  it("stores the prompt split as hashed segments, never the text", async () => {
+    const { POST, traces, runScheduled } = setup();
+    const body = {
+      model: "gpt-test",
+      stream: true,
+      tools: [{ type: "function", function: { name: "search" } }],
+      messages: [
+        { role: "system", content: "You are a careful agent." },
+        { role: "user", content: "secret project details" },
+      ],
+    };
+    await (await POST(req(body))).text();
+    await runScheduled();
+    const segs = traces[0]!.segments;
+    expect(segs.map((s) => s.type)).toEqual(["tool_schema", "system", "history"]);
+    expect(segs.every((s) => /^[0-9a-f]{64}$/.test(s.contentHash))).toBe(true);
+    expect(JSON.stringify(traces[0])).not.toContain("secret project details");
+  });
 });

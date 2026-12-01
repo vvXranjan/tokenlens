@@ -16,3 +16,9 @@ export function getDb() {
   }
   return drizzle(pool, { schema });
 }
+
+/** Closes the pool; for scripts, not for request handlers. */
+export async function closeDb(): Promise<void> {
+  await pool?.end();
+  pool = undefined;
+}

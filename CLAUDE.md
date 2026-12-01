@@ -12,7 +12,9 @@ Full context is in docs/HANDOFF.md. Read it before starting any task.
 
 ## Layout
 - apps/web: Next.js App Router (dashboard + /api/v1 proxy), deployed on Vercel
-- packages/core: pure TS logic (loop detection, cost, segmenting)
+- packages/core: pure TS logic, no I/O: loop detection (loop.ts, steps.ts), prompt segmenting (segments.ts), waste report (waste.ts)
+- apps/web/src/proxy: the proxy (handler.ts), pricing table (pricing.ts, ships empty on purpose), trace writer (trace.ts)
+- apps/web/scripts/seed-demo.ts: `npm run demo:seed` writes synthetic demo-* runs through the real handler (no provider calls)
 - evals: Python offline evals
 - inference-lab: Python vLLM benchmarks
 - results: JSON outputs rendered by the app

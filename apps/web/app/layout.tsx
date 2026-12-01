@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -6,14 +7,19 @@ export const metadata: Metadata = {
   description: "Agent cost and waste auditor",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <header className="topbar">
+          <Link href="/" className="brand">TokenLens</Link>
+          <nav>
+            <Link href="/">Overview</Link>
+            <Link href="/incidents">Loop incidents</Link>
+          </nav>
+        </header>
+        <main className="page">{children}</main>
+      </body>
     </html>
   );
 }

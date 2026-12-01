@@ -1,6 +1,7 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import type { SegmentType } from "@tokenlens/core";
 import { getDb } from "../db/client";
-import { requests, runs, toolCalls } from "../db/schema";
+import { incidents, requests, runs, tokenSegments, toolCalls } from "../db/schema";
 import type { OpenAIUsage } from "./sse";
 
 /** Everything the proxy learned about one call. Never holds the API key. */
@@ -10,7 +11,7 @@ export interface TraceRecord {
   stepId: string | null;
   provider: string;
   model: string;
-  status: "ok" | "error";
+  status: "ok" | "error" | "blocked_loop";
   httpStatus: number | null;
   errorMessage: string | null;
   promptHash: string;
@@ -20,6 +21,17 @@ export interface TraceRecord {
   latencyMs: number;
   timeToFirstTokenMs: number | null;
   toolCalls: { toolName: string; normalizedArgsHash: string }[];
+  /** Estimated token split of the prompt. Hashes only, never text. */
+  segments: {
+    type: SegmentType;
+    position: number;
+    estimatedTokenCount: number;
+    contentHash: string;
+  }[];
+  /** Set when a guardrail fired on this call. */
+  incident?: { type: "loop_detected"; detail: Record<string, unknown> };
+  /** Set when the run should be marked stopped. */
+  stopRun?: "stopped_loop";
 }
 
 /** Provider usage mapped to the provider_* columns. Missing stays null. */
@@ -67,6 +79,35 @@ export async function writeTrace(record: TraceRecord): Promise<void> {
       })
       .returning({ id: requests.id });
     if (!request) throw new Error("request insert returned no row");
+
+    if (record.segments.length > 0) {
+      await tx
+        .insert(tokenSegments)
+        .values(
+          record.segments.map((seg) => ({
+            requestId: request.id,
+            segmentType: seg.type,
+            position: seg.position,
+            estimatedTokenCount: seg.estimatedTokenCount,
+            contentHash: seg.contentHash,
+          })),
+        );
+    }
+
+    if (record.incident) {
+      await tx.insert(incidents).values({
+        runId: run.id,
+        type: record.incident.type,
+        detail: { ...record.incident.detail, requestId: request.id },
+      });
+    }
+
+    if (record.stopRun) {
+      await tx
+        .update(runs)
+        .set({ status: record.stopRun, endedAt: new Date() })
+        .where(eq(runs.id, run.id));
+    }
 
     if (record.toolCalls.length > 0) {
       await tx.insert(toolCalls).values(
