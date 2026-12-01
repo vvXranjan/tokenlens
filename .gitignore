@@ -8,3 +8,5 @@ __pycache__/
 .venv/
 *.pyc
 .DS_Store
+.pytest_cache/
+apps/web/public/results/

@@ -1,0 +1,100 @@
+{"id":"eq-01","a":"How do I reset my password?","b":"What are the steps to reset my password?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-02","a":"What is your refund policy?","b":"Can you explain how refunds work?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-03","a":"How do I cancel my subscription?","b":"I want to cancel my subscription, how?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-04","a":"Where can I download my invoices?","b":"How do I get a copy of my invoices?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-05","a":"Does the API support streaming responses?","b":"Can I stream responses from the API?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-06","a":"How do I enable two-factor authentication?","b":"How can I turn on 2FA for my account?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-07","a":"What payment methods do you accept?","b":"Which ways can I pay?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-08","a":"How do I change my email address?","b":"Can I update the email on my account?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-09","a":"Is there a free trial?","b":"Do you offer a free trial period?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-10","a":"How do I export my data as CSV?","b":"Can I download my data in CSV format?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-11","a":"What does error 401 mean in your API?","b":"Why does your API return a 401 error?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-12","a":"How do I invite a teammate to my workspace?","b":"How can I add a colleague to my workspace?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-13","a":"What are your support hours?","b":"When is customer support available?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-14","a":"How do I delete my account?","b":"I'd like to permanently remove my account. How?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-15","a":"Can I use the product offline?","b":"Does the app work without an internet connection?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-16","a":"How do I rotate my API key?","b":"What's the process for regenerating my API key?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-17","a":"Is my data encrypted at rest?","b":"Do you encrypt stored data?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-18","a":"How do I connect Slack?","b":"How can I integrate with Slack?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-19","a":"What is the rate limit for the API?","b":"How many API requests can I make per minute?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-20","a":"How do I upgrade my plan?","b":"How can I move to a higher plan?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-21","a":"Where do I find my API key?","b":"How do I locate my API key in the dashboard?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-22","a":"Can I change my username?","b":"Is it possible to edit my username?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-23","a":"how do i reset my password","b":"How do I reset my password?","equivalent":true,"category":"formatting"}
+{"id":"eq-24","a":"What is the refund policy??","b":"what is the refund policy","equivalent":true,"category":"formatting"}
+{"id":"eq-25","a":"HOW DO I CANCEL MY PLAN","b":"How do I cancel my plan?","equivalent":true,"category":"formatting"}
+{"id":"eq-26","a":"Does the API support webhooks?","b":"does the api support webhooks","equivalent":true,"category":"formatting"}
+{"id":"eq-27","a":"Hi! How do I export my data?","b":"How do I export my data?","equivalent":true,"category":"filler"}
+{"id":"eq-28","a":"Quick question: what payment methods do you accept?","b":"What payment methods do you accept?","equivalent":true,"category":"filler"}
+{"id":"eq-29","a":"Thanks in advance - how do I enable SSO?","b":"How do I enable SSO?","equivalent":true,"category":"filler"}
+{"id":"eq-30","a":"Sorry if this is basic, but how do I change my password?","b":"How do I change my password?","equivalent":true,"category":"filler"}
+{"id":"eq-31","a":"Explain what a vector database is.","b":"What is a vector database?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-32","a":"What's the difference between TCP and UDP?","b":"How do TCP and UDP differ?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-33","a":"How do I reverse a list in Python?","b":"What's the way to reverse a Python list?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-34","a":"How do I undo the last git commit?","b":"How can I revert my most recent git commit?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-35","a":"What is a Docker volume?","b":"Explain Docker volumes.","equivalent":true,"category":"paraphrase"}
+{"id":"eq-36","a":"How do I center a div in CSS?","b":"What's the CSS to center a div?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-37","a":"What does HTTP status 404 mean?","b":"What is a 404 HTTP error?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-38","a":"How do I read a JSON file in Node.js?","b":"In Node.js, how can I load a JSON file?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-39","a":"What is the capital of Australia?","b":"Which city is Australia's capital?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-40","a":"Summarize the theory of evolution in one paragraph.","b":"Give me a one-paragraph summary of evolution theory.","equivalent":true,"category":"paraphrase"}
+{"id":"eq-41","a":"How long does shipping take?","b":"What is the delivery time for orders?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-42","a":"Can I return an item after 30 days?","b":"Is a return possible more than 30 days after purchase?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-43","a":"Do you ship internationally?","b":"Can you deliver outside the country?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-44","a":"How do I track my order?","b":"Where can I see my order's tracking status?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-45","a":"What is the warranty period?","b":"How long is the warranty?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-46","a":"How do I set up a custom domain?","b":"How can I use my own domain name?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-47","a":"What languages does the app support?","b":"Which languages is the app available in?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-48","a":"How do I turn on dark mode?","b":"How can I switch the interface to dark mode?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-49","a":"Is there a mobile app?","b":"Do you have an app for phones?","equivalent":true,"category":"paraphrase"}
+{"id":"eq-50","a":"How do I contact sales?","b":"How can I get in touch with your sales team?","equivalent":true,"category":"paraphrase"}
+{"id":"ne-01","a":"What is the status of order 10432?","b":"What is the status of order 10423?","equivalent":false,"category":"number"}
+{"id":"ne-02","a":"Refund $25 to my card.","b":"Refund $250 to my card.","equivalent":false,"category":"number"}
+{"id":"ne-03","a":"Set the timeout to 30 seconds.","b":"Set the timeout to 300 seconds.","equivalent":false,"category":"number"}
+{"id":"ne-04","a":"What is 15% of 80?","b":"What is 15% of 800?","equivalent":false,"category":"number"}
+{"id":"ne-05","a":"Book a table for 2 people.","b":"Book a table for 12 people.","equivalent":false,"category":"number"}
+{"id":"ne-06","a":"Show invoices from 2024.","b":"Show invoices from 2025.","equivalent":false,"category":"number"}
+{"id":"ne-07","a":"How do I upgrade from Python 3.8 to 3.9?","b":"How do I upgrade from Python 3.9 to 3.10?","equivalent":false,"category":"version"}
+{"id":"ne-08","a":"What changed in React 18?","b":"What changed in React 19?","equivalent":false,"category":"version"}
+{"id":"ne-09","a":"Is Node 18 still supported?","b":"Is Node 22 still supported?","equivalent":false,"category":"version"}
+{"id":"ne-10","a":"What is the weather in Paris today?","b":"What is the weather in Berlin today?","equivalent":false,"category":"entity"}
+{"id":"ne-11","a":"What is the capital of Austria?","b":"What is the capital of Australia?","equivalent":false,"category":"entity"}
+{"id":"ne-12","a":"How do I connect Slack?","b":"How do I connect Microsoft Teams?","equivalent":false,"category":"entity"}
+{"id":"ne-13","a":"Do you ship to Canada?","b":"Do you ship to Mexico?","equivalent":false,"category":"entity"}
+{"id":"ne-14","a":"How do I deploy to AWS?","b":"How do I deploy to Azure?","equivalent":false,"category":"entity"}
+{"id":"ne-15","a":"Translate 'good morning' into Spanish.","b":"Translate 'good morning' into French.","equivalent":false,"category":"entity"}
+{"id":"ne-16","a":"What is Alice's role on the team?","b":"What is Bob's role on the team?","equivalent":false,"category":"entity"}
+{"id":"ne-17","a":"How do I read a JSON file in Python?","b":"How do I read a JSON file in Go?","equivalent":false,"category":"entity"}
+{"id":"ne-18","a":"Can I return an item after 30 days?","b":"Can I return an item within 30 days?","equivalent":false,"category":"negation"}
+{"id":"ne-19","a":"Which plans include SSO?","b":"Which plans don't include SSO?","equivalent":false,"category":"negation"}
+{"id":"ne-20","a":"Is the API rate limited?","b":"Is the API not rate limited for enterprise?","equivalent":false,"category":"negation"}
+{"id":"ne-21","a":"Should I use a mutex here?","b":"Should I avoid a mutex here?","equivalent":false,"category":"negation"}
+{"id":"ne-22","a":"List users who logged in this week.","b":"List users who did not log in this week.","equivalent":false,"category":"negation"}
+{"id":"ne-23","a":"Is it safe to delete the cache folder?","b":"Is it unsafe to delete the cache folder?","equivalent":false,"category":"negation"}
+{"id":"ne-24","a":"Convert 100 USD to EUR.","b":"Convert 100 EUR to USD.","equivalent":false,"category":"direction"}
+{"id":"ne-25","a":"Is Postgres faster than MySQL for writes?","b":"Is MySQL faster than Postgres for writes?","equivalent":false,"category":"direction"}
+{"id":"ne-26","a":"How do I migrate from MongoDB to Postgres?","b":"How do I migrate from Postgres to MongoDB?","equivalent":false,"category":"direction"}
+{"id":"ne-27","a":"Copy files from the server to my laptop.","b":"Copy files from my laptop to the server.","equivalent":false,"category":"direction"}
+{"id":"ne-28","a":"Translate this from English to Hindi.","b":"Translate this from Hindi to English.","equivalent":false,"category":"direction"}
+{"id":"ne-29","a":"What were sales yesterday?","b":"What were sales last month?","equivalent":false,"category":"time"}
+{"id":"ne-30","a":"Show me today's failed jobs.","b":"Show me yesterday's failed jobs.","equivalent":false,"category":"time"}
+{"id":"ne-31","a":"What is on my calendar tomorrow?","b":"What is on my calendar next week?","equivalent":false,"category":"time"}
+{"id":"ne-32","a":"How many signups did we get in Q1?","b":"How many signups did we get in Q2?","equivalent":false,"category":"time"}
+{"id":"ne-33","a":"Convert 5 miles to kilometers.","b":"Convert 5 kilometers to miles.","equivalent":false,"category":"unit"}
+{"id":"ne-34","a":"How many grams in a cup of flour?","b":"How many grams in a cup of sugar?","equivalent":false,"category":"entity"}
+{"id":"ne-35","a":"What is 100 Fahrenheit in Celsius?","b":"What is 100 Celsius in Fahrenheit?","equivalent":false,"category":"unit"}
+{"id":"ne-36","a":"Delete my account.","b":"Deactivate my account.","equivalent":false,"category":"action"}
+{"id":"ne-37","a":"Cancel my subscription.","b":"Pause my subscription.","equivalent":false,"category":"action"}
+{"id":"ne-38","a":"How do I add a user to the admin group?","b":"How do I remove a user from the admin group?","equivalent":false,"category":"action"}
+{"id":"ne-39","a":"How do I enable two-factor authentication?","b":"How do I disable two-factor authentication?","equivalent":false,"category":"action"}
+{"id":"ne-40","a":"How do I encrypt a file with GPG?","b":"How do I decrypt a file with GPG?","equivalent":false,"category":"action"}
+{"id":"ne-41","a":"Show all open tickets.","b":"Show all closed tickets.","equivalent":false,"category":"scope"}
+{"id":"ne-42","a":"Summarize the first chapter.","b":"Summarize the whole book.","equivalent":false,"category":"scope"}
+{"id":"ne-43","a":"Email the report to my manager.","b":"Email the report to the whole team.","equivalent":false,"category":"scope"}
+{"id":"ne-44","a":"What is my account balance?","b":"What is my credit limit?","equivalent":false,"category":"scope"}
+{"id":"ne-45","a":"What's the price of the Pro plan per month?","b":"What's the price of the Pro plan per year?","equivalent":false,"category":"time"}
+{"id":"ne-46","a":"How do I reverse a list in Python?","b":"How do I sort a list in Python?","equivalent":false,"category":"action"}
+{"id":"ne-47","a":"What is the time complexity of quicksort on average?","b":"What is the time complexity of quicksort in the worst case?","equivalent":false,"category":"scope"}
+{"id":"ne-48","a":"Write a haiku about the ocean.","b":"Write a limerick about the ocean.","equivalent":false,"category":"format"}
+{"id":"ne-49","a":"Explain recursion to a five-year-old.","b":"Explain recursion to a PhD student.","equivalent":false,"category":"audience"}
+{"id":"ne-50","a":"Give me a short answer: what is Kubernetes?","b":"Give me a detailed answer: what is Kubernetes?","equivalent":false,"category":"format"}

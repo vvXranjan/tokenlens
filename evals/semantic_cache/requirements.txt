@@ -1,0 +1,4 @@
+numpy>=1.26
+pytest>=8
+# Local embeddings (default backend). Downloads the model on first run.
+sentence-transformers>=3
