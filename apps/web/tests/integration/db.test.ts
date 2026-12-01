@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { approvals, budgets, guardrailPolicies, runs } from "../../src/db/schema";
 import { checkGuardrails, clearGuardrailCache } from "../../src/guardrails/load";
-import { overviewTotals, recentRuns, runDetail, costByAgent, recentIncidents } from "../../src/db/queries";
+import { overviewTotals, recentRuns, runDetail, costByAgent, recentIncidents, dailyUsage } from "../../src/db/queries";
 import { type TraceRecord, writeTrace } from "../../src/proxy/trace";
 import { setDbForTesting } from "../../src/db/client";
 import { freshDb } from "./pglite";
@@ -171,6 +171,24 @@ describe("dashboard queries against real Postgres", () => {
     expect(types).toEqual(["loop_detected", "secret_detected"]);
     const [run] = await db.select().from(runs);
     expect((await runDetail(run!.id))!.requests[0]!.ragFindings).toEqual({ version: 1, usedChunks: 1 });
+  });
+
+  it("groups usage by UTC day", async () => {
+    await writeTrace(trace());
+    await writeTrace(trace());
+    const days = await dailyUsage(14);
+    expect(days).toHaveLength(1);
+    expect(days[0]).toMatchObject({ requests: 2, inputTokens: 200, cachedInputTokens: 80, cost: 2000 });
+    expect(days[0]!.day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("returns only this run's segments", async () => {
+    await writeTrace(trace());
+    await writeTrace(trace({ externalRunId: "other" }));
+    const [run] = await db.select().from(runs).where(eq(runs.externalRunId, "run-1"));
+    const d = (await runDetail(run!.id))!;
+    expect(d.segments).toHaveLength(1);
+    expect(d.segments[0]!.requestId).toBe(d.requests[0]!.id);
   });
 });
 

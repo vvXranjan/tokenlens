@@ -1,4 +1,4 @@
-import { asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "./client";
 import { incidents, requests, runs, tokenSegments } from "./schema";
 
@@ -8,19 +8,40 @@ const cachedSum = sql<number>`coalesce(sum(${requests.providerCachedInputTokens}
 const outputSum = sql<number>`coalesce(sum(${requests.providerOutputTokens}), 0)::bigint`.mapWith(Number);
 const unpricedCount = sql<number>`count(*) filter (where not ${requests.priced})`.mapWith(Number);
 
+// Each page issues its queries in parallel: one round trip to the database
+// instead of several in a row (this matters when the DB is far away).
 export async function overviewTotals() {
   const db = getDb();
-  const [req] = await db
-    .select({ requests: count(), cost: costSum, inputTokens: inputSum, cachedInputTokens: cachedSum, outputTokens: outputSum, unpriced: unpricedCount })
-    .from(requests);
-  const [run] = await db.select({ runs: count() }).from(runs);
-  const [inc] = await db
-    .select({
-      incidents: count(),
-      loopIncidents: sql<number>`count(*) filter (where ${incidents.type} = 'loop_detected')`.mapWith(Number),
-    })
-    .from(incidents);
+  const [[req], [run], [inc]] = await Promise.all([
+    db
+      .select({ requests: count(), cost: costSum, inputTokens: inputSum, cachedInputTokens: cachedSum, outputTokens: outputSum, unpriced: unpricedCount })
+      .from(requests),
+    db.select({ runs: count() }).from(runs),
+    db
+      .select({
+        incidents: count(),
+        loopIncidents: sql<number>`count(*) filter (where ${incidents.type} = 'loop_detected')`.mapWith(Number),
+      })
+      .from(incidents),
+  ]);
   return { ...req!, runs: run!.runs, incidents: inc!.incidents, loopIncidents: inc!.loopIncidents };
+}
+
+/** Requests and input tokens per UTC day for the last `days` days. */
+export async function dailyUsage(days = 14) {
+  const day = sql<string>`to_char(date_trunc('day', ${requests.createdAt} at time zone 'UTC'), 'YYYY-MM-DD')`;
+  return getDb()
+    .select({
+      day,
+      requests: count(),
+      inputTokens: inputSum,
+      cachedInputTokens: cachedSum,
+      cost: costSum,
+    })
+    .from(requests)
+    .where(sql`${requests.createdAt} >= now() - make_interval(days => ${days})`)
+    .groupBy(day)
+    .orderBy(day);
 }
 
 export async function costByAgent() {
@@ -69,26 +90,25 @@ export async function recentRuns(limit = 25) {
 
 export async function runDetail(runId: string) {
   const db = getDb();
-  const [run] = await db.select().from(runs).where(eq(runs.id, runId));
+  const [[run], reqs, segs, runIncidents] = await Promise.all([
+    db.select().from(runs).where(eq(runs.id, runId)),
+    db.select().from(requests).where(eq(requests.runId, runId)).orderBy(asc(requests.createdAt)),
+    db
+      .select({
+        id: tokenSegments.id,
+        requestId: tokenSegments.requestId,
+        segmentType: tokenSegments.segmentType,
+        position: tokenSegments.position,
+        estimatedTokenCount: tokenSegments.estimatedTokenCount,
+        contentHash: tokenSegments.contentHash,
+      })
+      .from(tokenSegments)
+      .innerJoin(requests, eq(requests.id, tokenSegments.requestId))
+      .where(eq(requests.runId, runId))
+      .orderBy(asc(tokenSegments.position)),
+    db.select().from(incidents).where(eq(incidents.runId, runId)).orderBy(desc(incidents.createdAt)),
+  ]);
   if (!run) return null;
-  const reqs = await db
-    .select()
-    .from(requests)
-    .where(eq(requests.runId, runId))
-    .orderBy(asc(requests.createdAt));
-  const segs =
-    reqs.length === 0
-      ? []
-      : await db
-          .select()
-          .from(tokenSegments)
-          .where(inArray(tokenSegments.requestId, reqs.map((r) => r.id)))
-          .orderBy(asc(tokenSegments.position));
-  const runIncidents = await db
-    .select()
-    .from(incidents)
-    .where(eq(incidents.runId, runId))
-    .orderBy(desc(incidents.createdAt));
   return { run, requests: reqs, segments: segs, incidents: runIncidents };
 }
 

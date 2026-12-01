@@ -1,14 +1,17 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { costByAgent, overviewTotals, recentRuns, tryQuery } from "../src/db/queries";
+import { costByAgent, dailyUsage, overviewTotals, recentRuns, tryQuery } from "../src/db/queries";
+import { fillDays } from "../src/lib/daily";
+import { DailyChart } from "./daily-chart";
 import { formatDate, formatPercent, formatTokens, formatUsd } from "../src/lib/format";
 
 export default async function OverviewPage() {
   await connection();
-  const [totals, agents, runs] = await Promise.all([
+  const [totals, agents, runs, daily] = await Promise.all([
     tryQuery(overviewTotals),
     tryQuery(costByAgent),
     tryQuery(() => recentRuns(25)),
+    tryQuery(() => dailyUsage(14)),
   ]);
 
   if ("error" in totals) {
@@ -45,6 +48,9 @@ export default async function OverviewPage() {
           <code>src/proxy/pricing.ts</code>.
         </p>
       )}
+
+      <h2>Input tokens per day</h2>
+      {"error" in daily ? <p className="error">{daily.error}</p> : <DailyChart days={fillDays(daily.data, 14)} />}
 
       <h2>Cost by agent</h2>
       {"error" in agents ? (

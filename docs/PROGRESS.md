@@ -48,7 +48,7 @@ real agent runs, and people.
 
 | # | Criterion | Status | What's needed |
 |---|---|---|---|
-| 1 | Tests | ✅ 1 | 262 tests: 140 web (incl. pglite integration), 98 core, 24 Python |
+| 1 | Tests | ✅ 1 | 268 tests: 146 web (incl. pglite integration), 98 core, 24 Python |
 | 2 | CI | ✅ 1 | Green on first push (run #1, 42 s): [Actions](https://github.com/vvXranjan/tokenlens/actions) |
 | 3 | README + who it's for | ✅ 1 | `README.md` |
 | 4 | Live demo link | 🟡 0.25 | Deploy-ready (`docs/DEPLOY.md`, demo mode); needs Vercel deploy |
@@ -70,6 +70,7 @@ real agent runs, and people.
 | 2026-12-01 | Bug found via demo: run-level guardrails never fired (SQL); fixed, real-Postgres tests added; incident labels fixed |
 | 2026-12-01 | Week 5: secret detector, RAG eval, inference lab harness; CI, README, deploy guide, demo mode |
 | 2026-12-01 | Public repo github.com/vvXranjan/tokenlens; CI green on first run; Groq-style `x_groq.usage` supported |
+| 2026-12-01 | UI: parallel queries (one DB round trip per page), loading placeholders, daily input-token chart (fresh vs cached), grouped nav with active page |
 
 ## Next steps (in order)
 
@@ -86,6 +87,16 @@ real agent runs, and people.
 | – | Anthropic route (optional) | Me | extra |
 
 Finishing steps 2–4 takes the total to about **80%**.
+
+## Speed notes
+
+- Locally, most delay is distance: Neon is in US East, you are in India,
+  so each query is a long round trip. Pages now run their queries in
+  parallel. On Vercel (US East) next to Neon this mostly disappears.
+- Neon's free plan pauses an idle database; the first page after a break
+  waits for it to wake.
+- `npm run dev` compiles each page on first visit; `npm run build && npm start`
+  shows real speed.
 
 ## Known limits (keep honest)
 

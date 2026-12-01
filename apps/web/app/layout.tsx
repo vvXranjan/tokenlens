@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { isDemoReadOnly } from "../src/lib/auth";
+import { Nav } from "./nav";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,15 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <header className="topbar">
           <Link href="/" className="brand">TokenLens</Link>
-          <nav>
-            <Link href="/">Overview</Link>
-            <Link href="/incidents">Incidents</Link>
-            <Link href="/approvals">Approvals</Link>
-            <Link href="/guardrails">Guardrails</Link>
-            <Link href="/cache-lab">Cache lab</Link>
-            <Link href="/rag">RAG</Link>
-            <Link href="/inference-lab">Inference lab</Link>
-          </nav>
+          <Nav />
         </header>
         {isDemoReadOnly() && (
           <div className="demo-banner">
