@@ -71,6 +71,7 @@ real agent runs, and people.
 | 2026-12-01 | Week 5: secret detector, RAG eval, inference lab harness; CI, README, deploy guide, demo mode |
 | 2026-12-01 | Public repo github.com/vvXranjan/tokenlens; CI green on first run; Groq-style `x_groq.usage` supported |
 | 2026-12-01 | First real call through TokenLens (Groq, openai/gpt-oss-20b): 78 input, 186 output tokens, 170 of them reasoning (91%) for a 5-word answer; cost $0.000062. Reasoning share added to the dashboard |
+| 2026-12-01 | Agent benchmark ready: smolagents (real open-source framework) through TokenLens, 12 tasks incl. broken tools, monitor vs enforce, compared with step caps; report + Agent bench page. Found smolagents hides tool calls in chat text; TokenLens now parses it (loop guard sees repeated calls, tool errors count as retries). Groq prices sourced, cached-input rate added. `docs/COMPARISON.md`. Real run pending (needs your Groq key) |
 | 2026-12-01 | Regression pass: end-to-end suite (production build + Postgres wire protocol + fake provider, 19 tests), stream stress tests (~900 random chunkings), live smoke script. Fixed: error logs dropped the database's real reason; added `DATABASE_POOL_MAX`. Public `/about` page for recruiters |
 | 2026-12-01 | Deployed to Vercel (US East, next to Neon); live API verified with a real Groq call |
 | 2026-12-01 | Semantic cache sweep run on Mac: no safe threshold with all-MiniLM-L6-v2 |
@@ -81,10 +82,10 @@ real agent runs, and people.
 | # | Step | Who | Moves |
 |---|---|---|---|
 | 1 | ~~Push to GitHub, confirm CI is green~~ ✅ done 2026-12-01 | You | B2 → 1 |
-| 2 | Fill `pricing.ts` with verified prices for your models | You | makes costs, budgets, approvals real |
+| 2 | ~~Fill `pricing.ts`~~ ✅ Groq prices from price trackers, cached rate added; glance at console.groq.com once | You | costs real |
 | 3 | ~~Run the semantic cache sweep~~ ✅ done 2026-12-01 | You | B6 → 0.5 |
 | 4 | ~~Deploy own instance~~ ✅ 2026-12-01; public read-only demo still to do | You (+ me for fixes) | B4 → 1 |
-| 5 | Run one of your agents (orchestrator / incident engine) through the proxy; record its traces as the demo data | You + me | A13 → 1 |
+| 5 | Run the agent benchmark (`bench/agents/README.md`, ~72 runs, cents) against the demo database; commit `results/agent-bench*` | You | A13 → 1, B6 up, demo shows real data |
 | 6 | Inference lab on a free GPU (Colab/Kaggle) | You | B6 → 1 |
 | 7 | Record the video, publish the write-up with real numbers | You | B5, B8 → 1 |
 | 8 | Get 3–5 users and their feedback | You | B7 → 1 |

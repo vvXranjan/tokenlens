@@ -1,3 +1,4 @@
+import { normalizeMessages } from "./frameworks";
 import { asMessages, looksLikeError, messageText } from "./messages";
 
 const DOC_TAGS = /<doc\b[^>]*>[\s\S]*?<\/doc>/gi;
@@ -59,7 +60,7 @@ export function segmentPrompt(
     parts.push({ type: "tool_schema", text: stableJson(tools) });
   }
 
-  for (const m of asMessages(body.messages)) {
+  for (const m of normalizeMessages(asMessages(body.messages))) {
     let text = messageText(m.content);
     if (typeof m.name === "string" && RAG_NAMES.has(m.name.toLowerCase())) {
       parts.push({ type: "rag_chunk", text });

@@ -10,3 +10,6 @@ __pycache__/
 .DS_Store
 .pytest_cache/
 apps/web/public/results/
+
+# Agent benchmark raw outcomes (results/ holds the published reports)
+bench/agents/out/

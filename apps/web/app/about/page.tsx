@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { type AgentBenchReport, parseAgentBenchReport, resentShare } from "../../src/lib/agent-bench";
 import { isDemoReadOnly } from "../../src/lib/auth";
 
 // Public page (no password, no database): what TokenLens is, what it
@@ -28,12 +31,24 @@ const FINDINGS = [
 const TESTING = [
   "Unit and integration tests for the proxy, the loop and waste logic, and the database queries, run against a real in-process Postgres with pgvector.",
   "End-to-end tests start the production build against a real Postgres wire protocol and a fake provider, then push full agent flows through over HTTP: streaming, errors, loops, budgets, approvals, secrets, RAG, cache, and 25 concurrent streams.",
+  "A real open-source agent (smolagents) is tested through the production build, including its text-encoded tool calls.",
   "Stream stress tests replay the same provider bytes under hundreds of random chunk splits, including emoji and Hindi text split mid-character and CRLF line endings.",
   "CI runs all of it on every push.",
 ];
 
+// Read at build time (this page is static); scripts/sync-results.mjs copies
+// results/*.json into public/results before every build.
+function latestAgentBench(): AgentBenchReport | null {
+  try {
+    return parseAgentBenchReport(JSON.parse(readFileSync(join(process.cwd(), "public/results/agent-bench.json"), "utf8")));
+  } catch {
+    return null;
+  }
+}
+
 export default function AboutPage() {
   const demoUrl = process.env.DEMO_URL;
+  const bench = latestAgentBench();
   return (
     <article className="about">
       <h1>TokenLens</h1>
@@ -69,6 +84,29 @@ export default function AboutPage() {
           <p>{text}</p>
         </div>
       ))}
+
+      {bench && (
+        <>
+          <h2>Measured on a real agent</h2>
+          <p>
+            An open-source agent (smolagents) ran {bench.runs} support tasks on {bench.model} through TokenLens, some with a broken tool.{" "}
+            {resentShare(bench)}% of input tokens were instructions and tool definitions sent again on every call, and{" "}
+            {bench.breakdown.reasoningPercentOfOutput}% of output was reasoning. The loop guard caught {bench.guard.caught} of{" "}
+            {bench.guard.runawayRuns} runaway runs with {bench.guard.falseAlarms} false alarm{bench.guard.falseAlarms === 1 ? "" : "s"}; enforcing
+            it would have cut {bench.guard.savedTokensPercent}% of tokens.{" "}
+            <a href={`${REPO}/blob/main/results/agent-bench-${bench.tag}.md`}>Full results</a>
+          </p>
+        </>
+      )}
+
+      <h2>How it compares</h2>
+      <p>
+        Langfuse and Helicone are broader and more mature: tracing, evals, prompt management, caching, rate limits. TokenLens is narrower.
+        It reads each agent&apos;s conversation on the way through and acts on it: it stops a looping run before the next call is billed, and it
+        splits every call&apos;s tokens into resent instructions, tool definitions, history, tool output and retries, so you can see which part of
+        a run is waste. It also understands agent frameworks that hide tool calls in plain text, such as smolagents.{" "}
+        <a href={`${REPO}/blob/main/docs/COMPARISON.md`}>Detailed comparison</a>
+      </p>
 
       <h2>How it works</h2>
       <pre>{`agent  ──►  TokenLens /api/v1/chat/completions  ──►  provider (Groq, OpenAI, ...)

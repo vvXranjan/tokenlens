@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync, rmSync } from "node:fs";
 import { after, before, describe, it } from "node:test";
 import { KEY, MODEL, PASSWORD, basic, chat, sleep, startApp, startDb, startProvider, waitFor } from "./harness.mjs";
 
@@ -269,6 +271,45 @@ describe("semantic cache (opt-in)", () => {
   });
 });
 
+describe("a real agent framework (smolagents)", () => {
+  // CI installs smolagents; locally set BENCH_PYTHON to a Python that has it.
+  const python = process.env.BENCH_PYTHON ?? "python3";
+  const hasSmolagents = spawnSync(python, ["-c", "import smolagents"]).status === 0;
+
+  it("runs through TokenLens: tool calls parsed, loop stopped in enforce mode", { skip: !hasSmolagents && "smolagents not installed" }, async () => {
+    const tag = `e2e${Date.now()}`;
+    const benchDir = new URL("../../../bench/agents/", import.meta.url);
+    // Async spawn: the app runs in this process's event loop.
+    const { spawn } = await import("node:child_process");
+    const child = spawn(python, ["run_bench.py", "--base-url", `${app.url}/api/v1`, "--model", "mock-agent", "--tag", tag, "--repeats", "1", "--tasks", "order-total,invoice-total", "--max-steps", "6"], {
+      cwd: benchDir, env: { ...process.env, GROQ_API_KEY: KEY }, stdio: ["ignore", "pipe", "pipe"],
+    });
+    let log = "";
+    child.stdout.on("data", (d) => (log += d));
+    child.stderr.on("data", (d) => (log += d));
+    const code = await new Promise((r) => child.on("close", r));
+    assert.equal(code, 0, log);
+    const outFile = new URL(`out/${tag}.jsonl`, benchDir);
+    const runs = Object.fromEntries(readFileSync(outFile, "utf8").trim().split("\n").map((l) => { const r = JSON.parse(l); return [`${r.task}/${r.mode}`, r]; }));
+    rmSync(outFile);
+    assert.equal(runs["order-total/monitor"].success, true);
+    assert.equal(runs["order-total/enforce"].success, true, "the guard must not stop a healthy run");
+    assert.equal(runs["invoice-total/monitor"].ended, "max_steps");
+    assert.equal(runs["invoice-total/enforce"].ended, "stopped_by_tokenlens");
+
+    const [inc] = await waitFor(async () => {
+      const rows = await q(`select i.detail from incidents i join runs r on r.id = i.run_id where r.external_run_id = $1`, [`bench-${tag}-invoice-total-enforce-1`]);
+      return rows.length ? rows : null;
+    }, { label: "enforce loop incident" });
+    assert.ok(inc.detail.signals.some((s) => s.type === "repeated_call"), "smolagents' text-encoded calls must be parsed");
+    const segs = await q(
+      `select distinct s.segment_type from token_segments s join requests r on r.id = s.request_id join runs ru on ru.id = r.run_id where ru.external_run_id = $1`,
+      [`bench-${tag}-invoice-total-monitor-1`],
+    );
+    assert.ok(segs.some((s) => s.segment_type === "retry_error"), "tool errors count as retries");
+  });
+});
+
 describe("pages render with real data", () => {
   it("serves every page", async () => {
     for (const [path, expect] of [
@@ -279,6 +320,7 @@ describe("pages render with real data", () => {
       ["/cache-lab", /Cache lab/],
       ["/rag", /RAG quality/],
       ["/inference-lab", /Inference lab/],
+      ["/agent-bench", /Agent bench/],
     ]) {
       const r = await fetch(app.url + path, { headers: auth });
       assert.equal(r.status, 200, path);

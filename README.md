@@ -94,11 +94,20 @@ docs/             Handoff, progress tracker, deploy guide
 - Privacy by default: hashes, counts and kinds are stored, not prompt text.
 - Human approval for spend above a threshold.
 
+## Agent benchmark and comparison
+
+- `bench/agents/`: a real open-source agent (smolagents) runs support
+  tasks through TokenLens, with the loop guard watching vs enforcing, and
+  compared with fixed step caps. Results: `results/agent-bench-*.md` and
+  the dashboard's Agent bench page.
+- `docs/COMPARISON.md`: what Langfuse, Helicone and OpenRouter's agent SDK
+  do, and where TokenLens is narrower or different.
+
 ## Tests
 
 ```bash
 npm test                                            # TypeScript, incl. integration tests on pglite
-npm run build && npm run test:e2e -w apps/web       # production build, end to end
+npm run build && npm run test:e2e -w apps/web       # production build, end to end (BENCH_PYTHON=python with smolagents for the agent test)
 pytest evals/semantic_cache evals/rag inference-lab -q
 BASE_URL=https://<app> npm run smoke:live -w apps/web   # a deployed instance
 ```

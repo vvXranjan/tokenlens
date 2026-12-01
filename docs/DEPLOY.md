@@ -54,16 +54,22 @@ password and nothing writable. About 10 minutes.
 1. **Neon**: in your project, Branches → **Create branch** named `demo`
    (from `main`, or empty). Copy its pooled and direct connection strings.
    Never paste them into chat or screenshots.
-2. **Migrate and seed it** from your Mac. Shell variables win over
-   `.env.local`, so your main database is not touched:
+2. **Migrate it and fill it with real data** from your Mac. Shell
+   variables win over `.env.local`, so your main database is not touched:
 
    ```bash
    cd apps/web
    read -s DEMO_DB && export DEMO_DB          # paste the pooled URL, Enter
    read -s DEMO_DB_DIRECT && export DEMO_DB_DIRECT   # paste the direct URL, Enter
    DATABASE_URL_UNPOOLED="$DEMO_DB_DIRECT" npm run db:migrate
-   DATABASE_URL="$DEMO_DB" npm run demo:seed
+   DATABASE_URL="$DEMO_DB" npm run dev        # local TokenLens writing to the demo database
    ```
+
+   In a second terminal, run the agent benchmark through it
+   (`bench/agents/README.md`), then `DATABASE_URL="$DEMO_DB" npm run
+   bench:report -- --tag b1`. The demo then shows real smolagents runs on
+   Groq with real costs. Optional: `DATABASE_URL="$DEMO_DB" npm run
+   demo:seed` adds a few synthetic `demo-*` runs (estimated usage).
 
 3. **Vercel**: Add New Project → import the same repo again → name it e.g.
    `tokenlens-demo` → Root Directory `apps/web`. Environment variables:

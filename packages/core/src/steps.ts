@@ -1,4 +1,5 @@
 import type { AgentStep } from "./loop";
+import { normalizeMessages } from "./frameworks";
 import { asMessages, messageText } from "./messages";
 
 /**
@@ -12,7 +13,7 @@ export function stepsFromMessages(
   hashArgs: (args: string) => string,
   hashText: (text: string) => string,
 ): AgentStep[] {
-  const messages = asMessages(messagesValue);
+  const messages = normalizeMessages(asMessages(messagesValue));
   const results = new Map<string, string>();
   for (const m of messages) {
     if (m.role === "tool" && typeof m.tool_call_id === "string") {

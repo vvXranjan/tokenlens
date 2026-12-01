@@ -23,20 +23,32 @@ export interface ModelPrice {
 // Keys are the model ids the provider returns in responses.
 // Re-check prices on the source page before relying on them; they change.
 export const PRICING: Record<string, ModelPrice> = {
-  // Groq (OPENAI_BASE_URL=https://api.groq.com/openai/v1). Third-party
-  // listings dated Oct 2026 agree on these; an older groq.com snapshot
-  // showed $0.10 / $0.50 for gpt-oss-20b. Confirm on groq.com/pricing.
-  // No cached-input rate listed for these, so cached tokens bill at input.
+  // Groq (OPENAI_BASE_URL=https://api.groq.com/openai/v1), checked
+  // 2026-12-01. groq.com/pricing could not be read directly from here, so
+  // these come from price trackers that copy Groq's docs and agree with
+  // each other (flexprice.io/pricing-index/groq, pi.dev model pages,
+  // morphllm.com/groq-pricing, Oct-Dec 2026). Cached input is 50% off.
+  // An Aug 2025 Groq launch post listed higher prices ($0.10/$0.50 for 20b,
+  // $0.15/$0.75 for 120b); Groq has cut them since.
   "openai/gpt-oss-120b": {
     inputUsdPerMTok: 0.15,
+    cachedInputUsdPerMTok: 0.075,
     outputUsdPerMTok: 0.6,
-    source: "https://groq.com/pricing (confirm)",
+    source: "https://flexprice.io/pricing-index/groq",
     checked: "2026-12-01",
   },
   "openai/gpt-oss-20b": {
     inputUsdPerMTok: 0.075,
+    cachedInputUsdPerMTok: 0.0375,
     outputUsdPerMTok: 0.3,
-    source: "https://groq.com/pricing (confirm)",
+    source: "https://flexprice.io/pricing-index/groq",
+    checked: "2026-12-01",
+  },
+  "openai/gpt-oss-safeguard-20b": {
+    inputUsdPerMTok: 0.075,
+    cachedInputUsdPerMTok: 0.0375,
+    outputUsdPerMTok: 0.3,
+    source: "https://flexprice.io/pricing-index/groq",
     checked: "2026-12-01",
   },
 };

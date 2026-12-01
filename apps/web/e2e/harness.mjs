@@ -66,6 +66,7 @@ export async function startProvider(port) {
       res.writeHead(200, { "content-type": "application/json" });
       return res.end(JSON.stringify({ data: [{ index: 0, embedding: embed(String(body.input)) }], usage: { prompt_tokens: 6 } }));
     }
+    if (body.model === "mock-agent") return scriptedAgent(body, res);
     if (body.model === "mock-error") {
       res.writeHead(500, { "content-type": "application/json" });
       return res.end(JSON.stringify({ error: { message: "boom from provider" } }));
@@ -102,6 +103,30 @@ export async function startProvider(port) {
   });
   await new Promise((r) => server.listen(port, "127.0.0.1", r));
   return { server, calls, url: `http://127.0.0.1:${port}/v1` };
+}
+
+// A scripted model for real agent frameworks (smolagents): answers order
+// questions in two steps, and keeps retrying the broken invoice tool the
+// way a stuck model does. Tool calls use the API's native fields.
+function scriptedAgent(body, res) {
+  const task = JSON.stringify(body.messages.find((m) => m.role === "user")?.content ?? "");
+  const seen = body.messages.filter((m) => /Observation:/.test(JSON.stringify(m.content ?? ""))).length;
+  const call = /invoice/i.test(task)
+    ? { name: "get_invoice", arguments: { order_id: "1042" } }
+    : seen === 0
+      ? { name: "get_order", arguments: { order_id: "1042" } }
+      : { name: "final_answer", arguments: { answer: "The total of order 1042 is 224.00 USD." } };
+  const prompt = Math.ceil(JSON.stringify(body.messages).length / 4);
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(
+    JSON.stringify({
+      id: "a1",
+      object: "chat.completion",
+      model: "mock-agent",
+      choices: [{ index: 0, finish_reason: "tool_calls", message: { role: "assistant", content: null, tool_calls: [{ id: `c${seen}`, type: "function", function: { name: call.name, arguments: JSON.stringify(call.arguments) } }] } }],
+      usage: { prompt_tokens: prompt, completion_tokens: 30, total_tokens: prompt + 30 },
+    }),
+  );
 }
 
 // ---------- app ----------

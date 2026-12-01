@@ -19,7 +19,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
         {isDemoReadOnly() && (
           <div className="demo-banner">
-            Read-only demo with synthetic data (agents named demo-*). Usage is estimated and caching is simulated. Settings and the proxy are disabled.{" "}
+            Read-only demo. Agents named demo-* are synthetic (estimated usage); smolagents-support runs are a real benchmark. Settings and the
+            proxy are disabled.{" "}
             <Link href="/about">What is TokenLens?</Link>
           </div>
         )}

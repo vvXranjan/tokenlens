@@ -20,6 +20,11 @@ jobs:
       # Includes integration tests on an in-process Postgres (pglite); no DB service needed.
       - run: npm test
       - run: npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # A real agent framework for the e2e suite (no model downloads; a scripted model drives it).
+      - run: pip install "smolagents[openai]==1.26.0"
       # The production build against Postgres-over-TCP (pglite-socket) and a fake provider.
       - run: npm run test:e2e -w apps/web
 
@@ -33,4 +38,4 @@ jobs:
           python-version: "3.12"
       # Only what the tests import: no GPU, model downloads or vLLM in CI.
       - run: pip install numpy pytest httpx
-      - run: pytest evals/semantic_cache evals/rag inference-lab -q
+      - run: pytest evals/semantic_cache evals/rag inference-lab bench/agents -q

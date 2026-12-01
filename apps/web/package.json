@@ -15,7 +15,8 @@
     "db:migrate": "drizzle-kit migrate",
     "demo:seed": "tsx scripts/seed-demo.ts",
     "test:e2e": "node --test --test-concurrency=1 e2e/e2e.test.mjs",
-    "smoke:live": "node scripts/smoke-live.mjs"
+    "smoke:live": "node scripts/smoke-live.mjs",
+    "bench:report": "tsx scripts/bench-report.ts"
   },
   "dependencies": {
     "@tokenlens/core": "*",

@@ -16,6 +16,7 @@ const GROUPS: { label: string; links: { href: string; text: string }[] }[] = [
   {
     label: "Labs",
     links: [
+      { href: "/agent-bench", text: "Agent bench" },
       { href: "/cache-lab", text: "Cache lab" },
       { href: "/rag", text: "RAG" },
       { href: "/inference-lab", text: "Inference lab" },
