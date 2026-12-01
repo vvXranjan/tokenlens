@@ -47,6 +47,10 @@ client = OpenAI(
 )
 ```
 
+Any OpenAI-compatible provider works: set `OPENAI_BASE_URL` on the server
+(for example `https://api.groq.com/openai/v1` for Groq) and send that
+provider's key.
+
 Optional headers: `X-Run-Id` (groups calls into a run), `X-Agent-Name`,
 `X-Step-Id`, `X-TokenLens-Loop-Guard: monitor|off`,
 `X-TokenLens-Secret-Guard: flag|off`, `X-TokenLens-Semantic-Cache: on`.

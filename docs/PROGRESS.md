@@ -3,13 +3,13 @@
 Single place for what is built, what is measured, and what is left.
 Update it whenever something changes status. Last updated: **2026-12-01**.
 
-## Overall: ~70%
+## Overall: ~73%
 
 | Part | Weight | Score | Contribution |
 |---|---|---|---|
 | A. Build (product features from the handoff plan) | 50% | 14.5 / 15 = 97% | 48% |
-| B. Proof (the "10/10" success criteria) | 50% | 3.5 / 8 = 44% | 22% |
-| **Total** | | | **~70%** |
+| B. Proof (the "10/10" success criteria) | 50% | 4 / 8 = 50% | 25% |
+| **Total** | | | **~73%** |
 
 How it is scored: each item is 1 (done), 0.5 (partly done) or 0.25 (only
 prepared, e.g. a draft or a harness with no results yet). Build and proof
@@ -48,8 +48,8 @@ real agent runs, and people.
 
 | # | Criterion | Status | What's needed |
 |---|---|---|---|
-| 1 | Tests | ✅ 1 | 260 tests: 138 web (incl. pglite integration), 98 core, 24 Python |
-| 2 | CI | 🟡 0.5 | Workflow written (`.github/workflows/ci.yml`); needs a push and a green run |
+| 1 | Tests | ✅ 1 | 262 tests: 140 web (incl. pglite integration), 98 core, 24 Python |
+| 2 | CI | ✅ 1 | Green on first push (run #1, 42 s): [Actions](https://github.com/vvXranjan/tokenlens/actions) |
 | 3 | README + who it's for | ✅ 1 | `README.md` |
 | 4 | Live demo link | 🟡 0.25 | Deploy-ready (`docs/DEPLOY.md`, demo mode); needs Vercel deploy |
 | 5 | 60-second video | 🟡 0.25 | Script in `docs/LAUNCH.md`; needs recording with real runs |
@@ -69,12 +69,13 @@ real agent runs, and people.
 | 2026-12-01 | Week 4: semantic cache experiment + Cache lab, opt-in semantic cache |
 | 2026-12-01 | Bug found via demo: run-level guardrails never fired (SQL); fixed, real-Postgres tests added; incident labels fixed |
 | 2026-12-01 | Week 5: secret detector, RAG eval, inference lab harness; CI, README, deploy guide, demo mode |
+| 2026-12-01 | Public repo github.com/vvXranjan/tokenlens; CI green on first run; Groq-style `x_groq.usage` supported |
 
 ## Next steps (in order)
 
 | # | Step | Who | Moves |
 |---|---|---|---|
-| 1 | Push to GitHub, confirm CI is green | You | B2 → 1 |
+| 1 | ~~Push to GitHub, confirm CI is green~~ ✅ done 2026-12-01 | You | B2 → 1 |
 | 2 | Fill `pricing.ts` with verified prices for your models | You | makes costs, budgets, approvals real |
 | 3 | Run the semantic cache sweep on your Mac and commit the result | You | B6 → 0.5 |
 | 4 | Deploy own instance + read-only demo to Vercel | You (+ me for fixes) | B4 → 1 |
@@ -84,7 +85,7 @@ real agent runs, and people.
 | 8 | Get 3–5 users and their feedback | You | B7 → 1 |
 | – | Anthropic route (optional) | Me | extra |
 
-Finishing steps 1–4 alone takes the total to about **80%**.
+Finishing steps 2–4 takes the total to about **80%**.
 
 ## Known limits (keep honest)
 

@@ -47,14 +47,20 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-/** The extra final chunk OpenAI sends when include_usage is on. */
+/**
+ * Usage from a chunk or body. OpenAI puts it at the top level; Groq is
+ * described as putting it under x_groq.usage, so both are read.
+ */
+export function usageOf(value: unknown): OpenAIUsage | undefined {
+  if (!isRecord(value)) return undefined;
+  if (isRecord(value.usage)) return value.usage as OpenAIUsage;
+  if (isRecord(value.x_groq) && isRecord(value.x_groq.usage)) return value.x_groq.usage as OpenAIUsage;
+  return undefined;
+}
+
+/** The extra final chunk sent when include_usage is on. */
 export function isUsageOnlyChunk(chunk: unknown): boolean {
-  return (
-    isRecord(chunk) &&
-    Array.isArray(chunk.choices) &&
-    chunk.choices.length === 0 &&
-    isRecord(chunk.usage)
-  );
+  return isRecord(chunk) && Array.isArray(chunk.choices) && chunk.choices.length === 0 && usageOf(chunk) !== undefined;
 }
 
 /**
@@ -74,7 +80,8 @@ export class CompletionObserver {
   observeChunk(chunk: unknown, now: number): void {
     if (!isRecord(chunk)) return;
     if (typeof chunk.model === "string") this.model ??= chunk.model;
-    if (isRecord(chunk.usage)) this.usage = chunk.usage as OpenAIUsage;
+    const usage = usageOf(chunk);
+    if (usage) this.usage = usage;
     if (!Array.isArray(chunk.choices)) return;
     if (chunk.choices.length > 0) this.firstChunkAt ??= now;
     for (const choice of chunk.choices) {
@@ -99,7 +106,8 @@ export class CompletionObserver {
   observeBody(body: unknown): void {
     if (!isRecord(body)) return;
     if (typeof body.model === "string") this.model = body.model;
-    if (isRecord(body.usage)) this.usage = body.usage as OpenAIUsage;
+    const usage = usageOf(body);
+    if (usage) this.usage = usage;
     if (!Array.isArray(body.choices)) return;
     body.choices.forEach((choice, ci) => {
       if (!isRecord(choice)) return;

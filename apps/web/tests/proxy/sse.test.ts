@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CompletionObserver,
+  usageOf,
   eventData,
   isUsageOnlyChunk,
   splitSseEvents,
@@ -68,5 +69,20 @@ describe("CompletionObserver", () => {
     o.observeBody(null);
     expect(o.toolCalls()).toEqual([]);
     expect(o.usage).toBeUndefined();
+  });
+});
+
+describe("usageOf (provider variants)", () => {
+  it("reads top-level usage and Groq's x_groq.usage", () => {
+    expect(usageOf({ usage: { prompt_tokens: 3 } })).toEqual({ prompt_tokens: 3 });
+    expect(usageOf({ choices: [], x_groq: { usage: { prompt_tokens: 4, completion_tokens: 2 } } })).toEqual({ prompt_tokens: 4, completion_tokens: 2 });
+    expect(usageOf({ usage: null })).toBeUndefined();
+  });
+
+  it("treats a Groq usage-only chunk like OpenAI's", () => {
+    expect(isUsageOnlyChunk({ choices: [], x_groq: { usage: { prompt_tokens: 4 } } })).toBe(true);
+    const o = new CompletionObserver();
+    o.observeChunk({ model: "llama", choices: [], x_groq: { usage: { prompt_tokens: 4, completion_tokens: 2 } } }, 1);
+    expect(o.usage).toEqual({ prompt_tokens: 4, completion_tokens: 2 });
   });
 });
