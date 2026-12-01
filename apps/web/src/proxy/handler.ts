@@ -1,4 +1,12 @@
-import { detectLoop, segmentPrompt, stepsFromMessages, type LoopVerdict } from "@tokenlens/core";
+import {
+  type GuardrailCode,
+  type GuardrailDecision,
+  detectLoop,
+  offeredToolNames,
+  segmentPrompt,
+  stepsFromMessages,
+  type LoopVerdict,
+} from "@tokenlens/core";
 import { normalizedArgsHash, promptHash, sha256Hex } from "./hash";
 import { computeCost, type ModelPrice } from "./pricing";
 import {
@@ -26,7 +34,30 @@ export interface ProxyDeps {
    * X-TokenLens-Loop-Guard header, never raise it.
    */
   loopGuard?: LoopGuardMode;
+  /**
+   * Spend caps, step limits, tool lists and approvals. Omit to disable.
+   * Returns the decision and the run's current approval state.
+   */
+  guardrails?: (input: {
+    agentName: string;
+    externalRunId: string | null;
+    offeredTools: string[];
+  }) => Promise<GuardrailDecision & { approvalState: "none" | "pending" | "approved" | "denied" }>;
+  /** What to do if guardrails cannot be checked (e.g. DB down). Default open. */
+  guardrailsFailMode?: "open" | "closed";
 }
+
+const GUARDRAIL_OUTCOME: Record<
+  GuardrailCode,
+  { httpStatus: number; status: TraceRecord["status"]; incident: NonNullable<TraceRecord["incident"]>["type"] | null }
+> = {
+  tool_denied: { httpStatus: 403, status: "blocked_tool_denied", incident: "tool_denied" },
+  step_limit_exceeded: { httpStatus: 403, status: "blocked_step_limit", incident: "step_limit_exceeded" },
+  // 402 and 403 are not retried by the OpenAI SDKs, so a blocked agent stops.
+  budget_exceeded: { httpStatus: 402, status: "blocked_budget", incident: "budget_exceeded" },
+  approval_required: { httpStatus: 403, status: "blocked_approval", incident: "approval_required" },
+  approval_denied: { httpStatus: 403, status: "blocked_approval", incident: null },
+};
 
 export type LoopGuardMode = "enforce" | "monitor" | "off";
 const GUARD_LEVEL: Record<LoopGuardMode, number> = { off: 0, monitor: 1, enforce: 2 };
@@ -199,6 +230,57 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
         },
         { status: 422 },
       );
+    }
+
+    if (deps.guardrails) {
+      let decision: Awaited<ReturnType<NonNullable<ProxyDeps["guardrails"]>>> | null = null;
+      try {
+        decision = await deps.guardrails({
+          agentName: meta.agentName,
+          externalRunId: meta.externalRunId,
+          offeredTools: offeredToolNames(body),
+        });
+      } catch (error) {
+        deps.logError("guardrail check failed", error);
+        if (deps.guardrailsFailMode === "closed") {
+          return errorResponse(503, "guardrails_unavailable", "Guardrails could not be checked, so the call was not sent.");
+        }
+      }
+      if (decision && !decision.allow) {
+        const outcome = GUARDRAIL_OUTCOME[decision.code];
+        // Record an approval incident only the first time, not on every retry.
+        const firstApproval = decision.code === "approval_required" && decision.approvalState === "none";
+        const incidentType =
+          outcome.incident === "approval_required" && !firstApproval ? null : outcome.incident;
+        scheduleTrace(() => ({
+          ...record({
+            status: outcome.status,
+            httpStatus: outcome.httpStatus,
+            errorMessage: decision.message,
+            stopRun:
+              decision.code === "budget_exceeded" && decision.detail.scope === "run" ? "stopped_budget" : undefined,
+          }),
+          incident: incidentType ? { type: incidentType, detail: { code: decision.code, ...decision.detail } } : incident,
+          requestApproval:
+            decision.code === "approval_required"
+              ? {
+                  spentMicroUsd: Number(decision.detail.spentMicroUsd ?? 0),
+                  thresholdMicroUsd: Number(decision.detail.thresholdMicroUsd ?? 0),
+                }
+              : undefined,
+        }));
+        return Response.json(
+          {
+            error: {
+              message: decision.message,
+              type: "tokenlens_error",
+              code: decision.code,
+              guardrail: decision.detail,
+            },
+          },
+          { status: outcome.httpStatus },
+        );
+      }
     }
 
     let upstream: Response;

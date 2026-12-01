@@ -29,6 +29,7 @@ export const requestStatus = pgEnum("request_status", [
   "blocked_step_limit",
   "blocked_tool_denied",
   "blocked_loop",
+  "blocked_approval",
 ]);
 
 // Mirrors the waste-report segment types in docs/HANDOFF.md §4.2.
@@ -50,9 +51,14 @@ export const incidentType = pgEnum("incident_type", [
   "step_limit_exceeded",
   "tool_denied",
   "secret_detected",
+  "approval_required",
 ]);
 
 export const budgetScope = pgEnum("budget_scope", ["run", "agent"]);
+// Agent budgets reset at the start of each UTC day or month; run budgets
+// are always "total".
+export const budgetPeriod = pgEnum("budget_period", ["total", "daily", "monthly"]);
+export const approvalStatus = pgEnum("approval_status", ["pending", "approved", "denied"]);
 
 export const runs = pgTable(
   "runs",
@@ -112,6 +118,9 @@ export const requests = pgTable(
     // False when the model has no verified price in src/proxy/pricing.ts or
     // the provider sent no usage; cost_micro_usd is then 0, not a real cost.
     priced: boolean("priced").notNull().default(false),
+
+    // Prompt-cache findings for this call (kinds and hashes only, no text).
+    promptFindings: jsonb("prompt_findings"),
 
     latencyMs: integer("latency_ms"),
     timeToFirstTokenMs: integer("time_to_first_token_ms"),
@@ -209,6 +218,7 @@ export const budgets = pgTable(
     runId: uuid("run_id").references(() => runs.id, { onDelete: "cascade" }),
     agentName: text("agent_name"),
     limitMicroUsd: bigint("limit_micro_usd", { mode: "number" }).notNull(),
+    period: budgetPeriod("period").notNull().default("total"),
     // No spent counter here on purpose: live spend is a Redis counter (hot
     // path) and requests.cost_micro_usd is the source of truth. See
     // src/db/reconcile.ts.
@@ -232,3 +242,40 @@ export const budgets = pgTable(
       .where(sql`${table.scope} = 'agent'`),
   ],
 );
+
+/**
+ * Guardrails per agent. The row with agent_name '*' is the default; an
+ * agent's own row overrides it field by field (null = use the default).
+ */
+export const guardrailPolicies = pgTable("guardrail_policies", {
+  agentName: text("agent_name").primaryKey(),
+  maxStepsPerRun: integer("max_steps_per_run"),
+  runBudgetMicroUsd: bigint("run_budget_micro_usd", { mode: "number" }),
+  toolAllowlist: text("tool_allowlist").array(),
+  toolDenylist: text("tool_denylist").array(),
+  approvalThresholdMicroUsd: bigint("approval_threshold_micro_usd", { mode: "number" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Human approval for a run that crossed its approval threshold. */
+export const approvals = pgTable(
+  "approvals",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => runs.id, { onDelete: "cascade" }),
+    status: approvalStatus("status").notNull().default("pending"),
+    spentMicroUsd: bigint("spent_micro_usd", { mode: "number" }).notNull(),
+    thresholdMicroUsd: bigint("threshold_micro_usd", { mode: "number" }).notNull(),
+    decidedBy: text("decided_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (table) => [
+    // One approval per run: a decision covers the rest of the run.
+    uniqueIndex("uq_approvals_run").on(table.runId),
+    index("idx_approvals_status_created").on(table.status, table.createdAt),
+  ],
+);
+

@@ -1,0 +1,27 @@
+import { type NextRequest, NextResponse } from "next/server";
+import { checkBasicAuth } from "./src/lib/auth";
+
+/**
+ * Password-protects the dashboard. The OpenAI-compatible API under
+ * /api/v1 is excluded: callers authenticate there with their provider key.
+ * Server actions re-check auth themselves (see src/lib/require-auth.ts).
+ */
+export function proxy(request: NextRequest) {
+  const auth = checkBasicAuth(
+    request.headers.get("authorization"),
+    process.env.DASHBOARD_PASSWORD,
+    process.env.NODE_ENV,
+  );
+  if (auth.ok) return NextResponse.next();
+  if (auth.reason === "not_configured") {
+    return new NextResponse("Set DASHBOARD_PASSWORD to use the TokenLens dashboard.", { status: 503 });
+  }
+  return new NextResponse("Authentication required.", {
+    status: 401,
+    headers: { "WWW-Authenticate": 'Basic realm="TokenLens", charset="UTF-8"' },
+  });
+}
+
+export const config = {
+  matcher: ["/((?!api/v1/|_next/static|_next/image|favicon.ico).*)"],
+};

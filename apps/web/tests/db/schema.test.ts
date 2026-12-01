@@ -122,7 +122,23 @@ describe("incidents", () => {
       "step_limit_exceeded",
       "tool_denied",
       "secret_detected",
+      "approval_required",
     ]);
+  });
+});
+
+describe("guardrail tables", () => {
+  it("keys policies by agent name, with nullable fields that fall back to '*'", () => {
+    const c = getTableColumns(schema.guardrailPolicies);
+    expect(c.agentName.primary).toBe(true);
+    expect(c.maxStepsPerRun.notNull).toBe(false);
+    expect(c.toolDenylist.notNull).toBe(false);
+  });
+
+  it("stores approval money as integer micro-USD", () => {
+    const c = getTableColumns(schema.approvals);
+    expect(c.spentMicroUsd.columnType).toBe("PgBigInt53");
+    expect(schema.approvalStatus.enumValues).toEqual(["pending", "approved", "denied"]);
   });
 });
 

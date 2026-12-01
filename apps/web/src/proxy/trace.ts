@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import type { SegmentType } from "@tokenlens/core";
 import { getDb } from "../db/client";
-import { incidents, requests, runs, tokenSegments, toolCalls } from "../db/schema";
+import { approvals, incidents, requests, runs, tokenSegments, toolCalls } from "../db/schema";
 import type { OpenAIUsage } from "./sse";
 
 /** Everything the proxy learned about one call. Never holds the API key. */
@@ -11,7 +11,14 @@ export interface TraceRecord {
   stepId: string | null;
   provider: string;
   model: string;
-  status: "ok" | "error" | "blocked_loop";
+  status:
+    | "ok"
+    | "error"
+    | "blocked_loop"
+    | "blocked_budget"
+    | "blocked_step_limit"
+    | "blocked_tool_denied"
+    | "blocked_approval";
   httpStatus: number | null;
   errorMessage: string | null;
   promptHash: string;
@@ -29,9 +36,16 @@ export interface TraceRecord {
     contentHash: string;
   }[];
   /** Set when a guardrail fired on this call. */
-  incident?: { type: "loop_detected"; detail: Record<string, unknown> };
+  incident?: {
+    type: "loop_detected" | "budget_exceeded" | "step_limit_exceeded" | "tool_denied" | "approval_required";
+    detail: Record<string, unknown>;
+  };
   /** Set when the run should be marked stopped. */
-  stopRun?: "stopped_loop";
+  stopRun?: "stopped_loop" | "stopped_budget";
+  /** Opens a pending approval for the run (ignored if one exists). */
+  requestApproval?: { spentMicroUsd: number; thresholdMicroUsd: number };
+  /** Prompt-cache findings for this call: kinds and hashes, no text. */
+  promptFindings?: Record<string, unknown>;
 }
 
 /** Provider usage mapped to the provider_* columns. Missing stays null. */
@@ -71,6 +85,7 @@ export async function writeTrace(record: TraceRecord): Promise<void> {
         httpStatus: record.httpStatus,
         errorMessage: record.errorMessage,
         promptHash: record.promptHash,
+        promptFindings: record.promptFindings ?? null,
         ...usageColumns(record.usage),
         costMicroUsd: record.costMicroUsd,
         priced: record.priced,
@@ -100,6 +115,13 @@ export async function writeTrace(record: TraceRecord): Promise<void> {
         type: record.incident.type,
         detail: { ...record.incident.detail, requestId: request.id },
       });
+    }
+
+    if (record.requestApproval) {
+      await tx
+        .insert(approvals)
+        .values({ runId: run.id, ...record.requestApproval })
+        .onConflictDoNothing({ target: approvals.runId });
     }
 
     if (record.stopRun) {

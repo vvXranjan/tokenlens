@@ -313,4 +313,94 @@ describe("chat completions proxy", () => {
     expect(segs.every((s) => /^[0-9a-f]{64}$/.test(s.contentHash))).toBe(true);
     expect(JSON.stringify(traces[0])).not.toContain("secret project details");
   });
+
+  describe("guardrails", () => {
+    const allow = async () => ({ allow: true as const, approvalState: "none" as const });
+
+    it("does not call the provider when a guardrail blocks, and returns a clear error", async () => {
+      const { POST, deps, traces, runScheduled } = setup({
+        guardrails: async () => ({
+          allow: false,
+          code: "budget_exceeded",
+          message: "This run has spent $1.0000 of its $1.0000 budget.",
+          detail: { scope: "run", spentMicroUsd: 1_000_000, limitMicroUsd: 1_000_000 },
+          approvalState: "none",
+        }),
+      });
+      const res = await POST(req(streamBody, { "x-run-id": "r1" }));
+      expect(res.status).toBe(402);
+      const body = await res.json();
+      expect(body.error).toMatchObject({ code: "budget_exceeded", guardrail: { scope: "run" } });
+      expect(deps.fetch).not.toHaveBeenCalled();
+      await runScheduled();
+      expect(traces[0]).toMatchObject({
+        status: "blocked_budget",
+        httpStatus: 402,
+        stopRun: "stopped_budget",
+        incident: { type: "budget_exceeded" },
+      });
+    });
+
+    it("passes the agent, run and offered tools to the check", async () => {
+      const guardrails = vi.fn(allow);
+      const { POST } = setup({ guardrails });
+      const body = { ...streamBody, tools: [{ type: "function", function: { name: "shell" } }] };
+      await (await POST(req(body, { "x-run-id": "r2", "x-agent-name": "ops" }))).text();
+      expect(guardrails).toHaveBeenCalledWith({ agentName: "ops", externalRunId: "r2", offeredTools: ["shell"] });
+    });
+
+    it("opens an approval and records one incident the first time only", async () => {
+      const blocked = (approvalState: "none" | "pending") => async () => ({
+        allow: false as const,
+        code: "approval_required" as const,
+        message: "approve",
+        detail: { spentMicroUsd: 600, thresholdMicroUsd: 500 },
+        approvalState,
+      });
+      const first = setup({ guardrails: blocked("none") });
+      expect((await first.POST(req(streamBody, { "x-run-id": "r3" }))).status).toBe(403);
+      await first.runScheduled();
+      expect(first.traces[0]).toMatchObject({
+        status: "blocked_approval",
+        incident: { type: "approval_required" },
+        requestApproval: { spentMicroUsd: 600, thresholdMicroUsd: 500 },
+      });
+
+      const retry = setup({ guardrails: blocked("pending") });
+      await retry.POST(req(streamBody, { "x-run-id": "r3" }));
+      await retry.runScheduled();
+      expect(retry.traces[0]!.incident).toBeUndefined();
+    });
+
+    it("fails open by default when the check errors, and closed when configured", async () => {
+      const broken = async () => {
+        throw new Error("db down");
+      };
+      const open = setup({ guardrails: broken });
+      const res = await open.POST(req(streamBody));
+      expect(res.status).toBe(200);
+      await res.text();
+      expect(open.errors).toContain("guardrail check failed");
+
+      const closed = setup({ guardrails: broken, guardrailsFailMode: "closed" });
+      const res2 = await closed.POST(req(streamBody));
+      expect(res2.status).toBe(503);
+      expect(closed.deps.fetch).not.toHaveBeenCalled();
+    });
+
+    it("runs the loop guard before guardrails", async () => {
+      const guardrails = vi.fn(allow);
+      const { POST } = setup({ guardrails });
+      const messages: unknown[] = [{ role: "user", content: "go" }];
+      for (let i = 0; i < 4; i++) {
+        messages.push(
+          { role: "assistant", content: null, tool_calls: [{ id: `c${i}`, function: { name: "deploy", arguments: "{}" } }] },
+          { role: "tool", tool_call_id: `c${i}`, content: "Error: denied" },
+        );
+      }
+      expect((await POST(req({ ...streamBody, messages }))).status).toBe(422);
+      expect(guardrails).not.toHaveBeenCalled();
+    });
+  });
 });
+
