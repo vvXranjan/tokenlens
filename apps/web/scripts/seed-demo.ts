@@ -4,13 +4,17 @@
  * called and no API key is needed.
  *
  * Everything this writes is DEMO data: agents are named "demo-*", usage
- * numbers come from a ~4 chars/token estimate of the prompt, and costs are
- * unpriced. Never quote these numbers as benchmarks.
+ * numbers come from a ~4 chars/token estimate of the prompt, prompt caching
+ * is simulated (prefix reuse within a run), and costs are unpriced. It also
+ * creates one guardrail policy for the agent "demo-guarded". Never quote
+ * these numbers as benchmarks.
  *
  *   npm run demo:seed            (from apps/web, reads .env.local)
  */
 import { estimateTokens } from "@tokenlens/core";
-import { closeDb } from "../src/db/client";
+import { closeDb, getDb } from "../src/db/client";
+import { guardrailPolicies } from "../src/db/schema";
+import { checkGuardrails, clearGuardrailCache } from "../src/guardrails/load";
 import { createChatCompletionsHandler } from "../src/proxy/handler";
 import { writeTrace } from "../src/proxy/trace";
 
@@ -25,16 +29,34 @@ const runTag = Date.now().toString(36);
 const pending: Promise<void>[] = [];
 let failedWrites = 0;
 
+// Simulated prompt cache: a call reuses the previous call's prompt as a
+// prefix if its tools and first message (system prompt) are unchanged.
+const lastPromptByPrefix = new Map<string, number>();
+function simulatedCachedTokens(body: Msg, promptTokens: number): number {
+  const first = Array.isArray(body.messages) ? JSON.stringify(body.messages[0]) : "";
+  const key = JSON.stringify(body.tools ?? null) + first;
+  const previous = lastPromptByPrefix.get(key);
+  lastPromptByPrefix.set(key, promptTokens);
+  if (previous === undefined || promptTokens < 1024) return 0;
+  return Math.floor(Math.min(previous, promptTokens) / 128) * 128;
+}
+
 /** Fake provider: streams a short answer with plausible usage. */
 async function fakeProvider(_url: string | URL | Request, init?: RequestInit): Promise<Response> {
   const body = JSON.parse(String(init?.body)) as Msg;
   const promptTokens = estimateTokens(JSON.stringify({ m: body.messages, t: body.tools }));
+  const cachedTokens = simulatedCachedTokens(body, promptTokens);
   const chunks = [
     { model: "demo-model", choices: [{ index: 0, delta: { role: "assistant", content: "ok" } }], usage: null },
     {
       model: "demo-model",
       choices: [],
-      usage: { prompt_tokens: promptTokens, completion_tokens: 25, total_tokens: promptTokens + 25 },
+      usage: {
+        prompt_tokens: promptTokens,
+        completion_tokens: 25,
+        total_tokens: promptTokens + 25,
+        prompt_tokens_details: { cached_tokens: cachedTokens },
+      },
     },
   ];
   const text = chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n";
@@ -45,6 +67,7 @@ const POST = createChatCompletionsHandler({
   fetch: fakeProvider as typeof fetch,
   upstreamBaseUrl: "https://demo.invalid/v1",
   writeTrace,
+  guardrails: (input) => checkGuardrails(input),
   schedule: (task) => {
     pending.push(task());
   },
@@ -144,10 +167,49 @@ async function loopingRun() {
   return runId;
 }
 
+async function cacheBreakerRun() {
+  const runId = `demo-cachebreaker-${runTag}`;
+  const tools = Array.from({ length: 6 }, (_, i) => tool(`lookup_${i}`, "Look something up. ".repeat(30)));
+  const history: Msg[] = [{ role: "user", content: "Track the order status every few minutes." }];
+  for (let step = 1; step <= 4; step++) {
+    // Anti-pattern on purpose: the current time in the system prompt, and
+    // the tool order shuffled between calls.
+    const system = { role: "system", content: `Now: 2026-12-01T10:0${step}:00Z. ${"Policy text. ".repeat(200)}` };
+    const shuffled = step % 2 === 0 ? [...tools].reverse() : tools;
+    await call("demo-cachebreaker", runId, step, [system, ...history], shuffled);
+    history.push(assistantCall(`k${step}`, "lookup_1", { order: 42 }), toolResult(`k${step}`, `status: in transit (${step})`));
+  }
+  return runId;
+}
+
+async function guardedRun() {
+  const runId = `demo-guarded-${runTag}`;
+  await getDb()
+    .insert(guardrailPolicies)
+    .values({ agentName: "demo-guarded", maxStepsPerRun: 3, toolDenylist: ["shell"] })
+    .onConflictDoUpdate({ target: guardrailPolicies.agentName, set: { maxStepsPerRun: 3, toolDenylist: ["shell"] } });
+  const tools = [tool("search", "Search.")];
+  const m: Msg[] = [{ role: "user", content: "Clean up the temp folder." }];
+  const denied = await call("demo-guarded", runId, 0, m, [...tools, tool("shell", "Run a shell command.")]);
+  console.log(`  offering 'shell' was blocked with HTTP ${denied}`);
+  for (let step = 1; step <= 5; step++) {
+    const status = await call("demo-guarded", runId, step, m, tools);
+    if (status !== 200) {
+      console.log(`  step limit stopped the run at step ${step} (HTTP ${status})`);
+      break;
+    }
+    await Promise.all(pending); // let the step be recorded before the next check
+    m.push(assistantCall(`g${step}`, "search", { q: `temp files ${step}` }), toolResult(`g${step}`, `found ${step} files`));
+  }
+  return runId;
+}
+
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set (expected in .env.local)");
   console.log("Seeding demo runs (no provider calls)...");
-  for (const run of [healthyRun, wastefulRun, loopingRun]) {
+  // Clear the 30s policy cache so the demo policy applies immediately.
+  clearGuardrailCache();
+  for (const run of [healthyRun, wastefulRun, loopingRun, cacheBreakerRun, guardedRun]) {
     const id = await run();
     console.log(`  wrote ${id}`);
   }

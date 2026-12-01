@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { runDetail, tryQuery } from "../../../src/db/queries";
 import {
+  CACHE_ISSUE_LABELS,
   LEAK_LABELS,
   SEGMENT_LABELS,
   formatDate,
@@ -11,6 +12,7 @@ import {
   isUuid,
 } from "../../../src/lib/format";
 import { IncidentSignals } from "../../../src/lib/incident-signals";
+import { cacheForRun } from "../../../src/lib/run-cache";
 import { wasteForRun } from "../../../src/lib/run-waste";
 
 export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {
@@ -23,6 +25,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
 
   const { run, requests, segments, incidents } = result.data;
   const waste = wasteForRun(requests, segments);
+  const cache = cacheForRun(requests, segments);
   const totalCost = requests.reduce((a, r) => a + r.costMicroUsd, 0);
   const segmentTotal = Object.values(waste.bySegment).reduce((a, b) => a + (b ?? 0), 0);
 
@@ -78,6 +81,36 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           </div>
         ))
       )}
+
+      <h2>Prompt cache</h2>
+      <p className="note">
+        Hit rate from the provider&apos;s own <code>cached_tokens</code>:{" "}
+        <strong>{cache.hitRate === null ? "not reported" : formatPercent(cache.hitRate)}</strong>{" "}
+        ({formatTokens(cache.cachedInputTokens)} of {formatTokens(cache.inputTokens)} input tokens). Caches only reuse an exact prompt prefix.
+      </p>
+      {cache.issues.length === 0 ? (
+        <p className="empty">No cache-breaking patterns found.</p>
+      ) : (
+        cache.issues.map((i) => (
+          <div className="leak" key={i.kind}>
+            <div className="head">
+              <span>{CACHE_ISSUE_LABELS[i.kind] ?? i.kind}</span>
+              <span>{i.requests} call(s)</span>
+            </div>
+            <p>
+              {i.detail} {i.advice}
+            </p>
+          </div>
+        ))
+      )}
+      <details>
+        <summary className="note">Suggested prompt layout (static first)</summary>
+        <ol className="note">
+          {cache.suggestedLayout.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ol>
+      </details>
 
       <h2>Where the input tokens went</h2>
       {segmentTotal === 0 ? (

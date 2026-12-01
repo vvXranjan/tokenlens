@@ -41,3 +41,13 @@ export const LEAK_LABELS: Record<string, string> = {
   resent_history: "History re-sent",
   tool_output: "Tool output",
 };
+
+export const CACHE_ISSUE_LABELS: Record<string, string> = {
+  volatile_in_prefix: "Changing values in the static prefix",
+  system_changed: "System prompt changed mid-run",
+  tools_reordered: "Tools sent in a different order",
+  tools_changed: "Tool list changed mid-run",
+  system_not_first: "Instructions after the conversation",
+  unexplained_miss: "Cache miss with a matching prefix",
+  below_minimum: "Too short to cache",
+};

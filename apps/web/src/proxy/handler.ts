@@ -1,4 +1,5 @@
 import {
+  analyzePromptPrefix,
   type GuardrailCode,
   type GuardrailDecision,
   detectLoop,
@@ -195,6 +196,7 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
           contentHash: sha256Hex(seg.text),
         })),
         incident,
+        promptFindings: { ...analyzePromptPrefix(body, sha256Hex) },
       };
     };
 

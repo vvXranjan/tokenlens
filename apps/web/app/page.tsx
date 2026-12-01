@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { costByAgent, overviewTotals, recentRuns, tryQuery } from "../src/db/queries";
-import { formatDate, formatTokens, formatUsd } from "../src/lib/format";
+import { formatDate, formatPercent, formatTokens, formatUsd } from "../src/lib/format";
 
 export default async function OverviewPage() {
   await connection();
@@ -31,6 +31,10 @@ export default async function OverviewPage() {
         <Tile label="Requests" value={t.requests.toLocaleString("en-US")} />
         <Tile label="Runs" value={t.runs.toLocaleString("en-US")} />
         <Tile label="Input tokens" value={formatTokens(t.inputTokens)} />
+        <Tile
+          label="Prompt cache hit rate"
+          value={t.inputTokens > 0 ? formatPercent(t.cachedInputTokens / t.inputTokens) : "—"}
+        />
         <Tile label="Output tokens" value={formatTokens(t.outputTokens)} />
         <Tile label="Loop incidents" value={t.incidents.toLocaleString("en-US")} />
       </div>

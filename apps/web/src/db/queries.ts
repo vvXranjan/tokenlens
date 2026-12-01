@@ -4,13 +4,14 @@ import { incidents, requests, runs, tokenSegments } from "./schema";
 
 const costSum = sql<number>`coalesce(sum(${requests.costMicroUsd}), 0)::bigint`.mapWith(Number);
 const inputSum = sql<number>`coalesce(sum(${requests.providerInputTokens}), 0)::bigint`.mapWith(Number);
+const cachedSum = sql<number>`coalesce(sum(${requests.providerCachedInputTokens}), 0)::bigint`.mapWith(Number);
 const outputSum = sql<number>`coalesce(sum(${requests.providerOutputTokens}), 0)::bigint`.mapWith(Number);
 const unpricedCount = sql<number>`count(*) filter (where not ${requests.priced})`.mapWith(Number);
 
 export async function overviewTotals() {
   const db = getDb();
   const [req] = await db
-    .select({ requests: count(), cost: costSum, inputTokens: inputSum, outputTokens: outputSum, unpriced: unpricedCount })
+    .select({ requests: count(), cost: costSum, inputTokens: inputSum, cachedInputTokens: cachedSum, outputTokens: outputSum, unpriced: unpricedCount })
     .from(requests);
   const [run] = await db.select({ runs: count() }).from(runs);
   const [inc] = await db.select({ incidents: count() }).from(incidents);

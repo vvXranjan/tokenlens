@@ -312,6 +312,7 @@ describe("chat completions proxy", () => {
     expect(segs.map((s) => s.type)).toEqual(["tool_schema", "system", "history"]);
     expect(segs.every((s) => /^[0-9a-f]{64}$/.test(s.contentHash))).toBe(true);
     expect(JSON.stringify(traces[0])).not.toContain("secret project details");
+    expect(traces[0]!.promptFindings).toMatchObject({ version: 1, volatile: [], systemNotFirst: false });
   });
 
   describe("guardrails", () => {
