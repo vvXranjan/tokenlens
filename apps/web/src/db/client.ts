@@ -10,7 +10,9 @@ export function getDb() {
     if (!connectionString) {
       throw new Error("DATABASE_URL is not set");
     }
-    pool = new Pool({ connectionString });
+    // pg ignores channel_binding=require in the URL; this flag makes it use
+    // SCRAM-SHA-256-PLUS when the server offers it (Neon does).
+    pool = new Pool({ connectionString, enableChannelBinding: true });
   }
   return drizzle(pool, { schema });
 }
