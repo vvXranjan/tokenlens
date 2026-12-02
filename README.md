@@ -97,6 +97,17 @@ docs/             Handoff, progress tracker, deploy guide
 - Privacy by default: hashes, counts and kinds are stored, not prompt text.
 - Human approval for spend above a threshold.
 
+## What it found on a real agent
+
+smolagents on Groq `openai/gpt-oss-20b`, 48 graded runs ([full write-up](docs/FINDINGS.md)):
+
+- **95%** of input tokens were the same system prompt and tool definitions, resent every call.
+- **80%** of output tokens were hidden reasoning.
+- **27%** of runs crashed because the provider rejected the model's own tool call.
+- **No run looped**, and blocking stopped agents that were retrying a broken tool just before
+  they answered correctly. So the loop guard now watches by default, and a double-count bug
+  it exposed is fixed.
+
 ## Agent benchmark and comparison
 
 - `bench/agents/`: a real open-source agent (smolagents) runs support

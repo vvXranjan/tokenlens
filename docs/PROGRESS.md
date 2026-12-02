@@ -1,15 +1,15 @@
 # TokenLens progress tracker
 
 Single place for what is built, what is measured, and what is left.
-Update it whenever something changes status. Last updated: **2026-12-01**.
+Update it whenever something changes status. Last updated: **2026-12-02**.
 
-## Overall: ~78%
+## Overall: ~81%
 
 | Part | Weight | Score | Contribution |
 |---|---|---|---|
-| A. Build (product features from the handoff plan) | 50% | 14.5 / 15 = 97% | 48% |
-| B. Proof (the "10/10" success criteria) | 50% | 4.75 / 8 = 59% | 30% |
-| **Total** | | | **~78%** |
+| A. Build (product features from the handoff plan) | 50% | 15 / 15 = 100% | 50% |
+| B. Proof (the "10/10" success criteria) | 50% | 5 / 8 = 63% | 31% |
+| **Total** | | | **~81%** |
 
 How it is scored: each item is 1 (done), 0.5 (partly done) or 0.25 (only
 prepared, e.g. a draft or a harness with no results yet). Build and proof
@@ -39,7 +39,7 @@ real agent runs, and people.
 | 10 | Inference Tradeoff Lab harness + page | ✅ | `inference-lab/`, `/inference-lab` |
 | 11 | Secret detector | ✅ | `packages/core/src/secrets.ts` |
 | 12 | Privacy by default (hashes, no prompt text, key never stored) | ✅ | throughout |
-| 13 | Demo mode | 🟡 0.5 | `DEMO_READONLY=1` + `demo:seed`; uses synthetic runs, not recorded traces from real agents yet |
+| 13 | Demo mode | ✅ | `DEMO_READONLY=1`; demo database holds 48 real smolagents runs (b2, b3) plus a few synthetic `demo-*` runs |
 | 14 | Dashboard pages (overview, waste, cache lab, incidents, RAG, guardrails, inference) | ✅ | `apps/web/app` |
 | 15 | Complete cost accounting (incl. semantic-cache embedding calls) | ✅ | `handler.ts` |
 | – | Anthropic-compatible route | ⏸ optional | not started; handoff says OpenAI first |
@@ -53,7 +53,7 @@ real agent runs, and people.
 | 3 | README + who it's for | ✅ 1 | `README.md` |
 | 4 | Live demo link | 🟡 0.75 | Own instance live on Vercel. Public `/about` page ready; the read-only demo project (`docs/DEPLOY.md`, "Public demo for recruiters") still needs creating in Vercel |
 | 5 | 60-second video | 🟡 0.25 | Script in `docs/LAUNCH.md`; needs recording with real runs |
-| 6 | Benchmark table with real numbers | 🟡 0.5 | Semantic cache sweep done (`results/semantic-cache-sweep.json`); inference lab (GPU) still to run |
+| 6 | Benchmark table with real numbers | 🟡 0.75 | Semantic cache sweep and real-agent benchmark done (`docs/FINDINGS.md`); inference lab (GPU) still to run |
 | 7 | 3–5 real users + feedback | ❌ 0 | Plan + questions in `docs/LAUNCH.md` |
 | 8 | Blog / LinkedIn write-up | 🟡 0.25 | Draft in `docs/LAUNCH.md`; needs real numbers |
 
@@ -71,6 +71,7 @@ real agent runs, and people.
 | 2026-12-01 | Week 5: secret detector, RAG eval, inference lab harness; CI, README, deploy guide, demo mode |
 | 2026-12-01 | Public repo github.com/vvXranjan/tokenlens; CI green on first run; Groq-style `x_groq.usage` supported |
 | 2026-12-01 | First real call through TokenLens (Groq, openai/gpt-oss-20b): 78 input, 186 output tokens, 170 of them reasoning (91%) for a 5-word answer; cost $0.000062. Reasoning share added to the dashboard |
+| 2026-12-02 | Real agent benchmark done: 48 smolagents runs on Groq (b2, b3). 95% of input = resent system prompt + tool definitions; 80% of output = reasoning; 27% of runs crashed on provider tool-call rejections; no loops, and blocking hurt, so the loop guard now watches by default; cycle double-count bug fixed. `docs/FINDINGS.md` |
 | 2026-12-01 | Agent benchmark ready: smolagents (real open-source framework) through TokenLens, 12 tasks incl. broken tools, monitor vs enforce, compared with step caps; report + Agent bench page. Found smolagents hides tool calls in chat text; TokenLens now parses it (loop guard sees repeated calls, tool errors count as retries). Groq prices sourced, cached-input rate added. `docs/COMPARISON.md`. Real run pending (needs your Groq key) |
 | 2026-12-01 | Regression pass: end-to-end suite (production build + Postgres wire protocol + fake provider, 19 tests), stream stress tests (~900 random chunkings), live smoke script. Fixed: error logs dropped the database's real reason; added `DATABASE_POOL_MAX`. Public `/about` page for recruiters |
 | 2026-12-01 | Deployed to Vercel (US East, next to Neon); live API verified with a real Groq call |
@@ -85,7 +86,7 @@ real agent runs, and people.
 | 2 | ~~Fill `pricing.ts`~~ ✅ Groq prices from price trackers, cached rate added; glance at console.groq.com once | You | costs real |
 | 3 | ~~Run the semantic cache sweep~~ ✅ done 2026-12-01 | You | B6 → 0.5 |
 | 4 | ~~Deploy own instance~~ ✅ 2026-12-01; public read-only demo still to do | You (+ me for fixes) | B4 → 1 |
-| 5 | Run the agent benchmark (`bench/agents/README.md`, ~72 runs, cents) against the demo database; commit `results/agent-bench*` | You | A13 → 1, B6 up, demo shows real data |
+| 5 | ~~Run the agent benchmark~~ ✅ 2026-12-02, 48 runs, `docs/FINDINGS.md` | You + me | A13 → 1, B6 up, demo shows real data |
 | 6 | Inference lab on a free GPU (Colab/Kaggle) | You | B6 → 1 |
 | 7 | Record the video, publish the write-up with real numbers | You | B5, B8 → 1 |
 | 8 | Get 3–5 users and their feedback | You | B7 → 1 |
