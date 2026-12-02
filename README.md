@@ -7,6 +7,8 @@ base URL at it and it logs every call, explains token waste, flags loops
 (and can block them), enforces budgets and tool rules, and checks prompt-cache and RAG behaviour.
 Your provider key is forwarded, never stored.
 
+**Live read-only demo:** [tokenlens-demo.vercel.app](https://tokenlens-demo.vercel.app) (no sign-in; real benchmark runs) · [About the project](https://tokenlens-demo.vercel.app/about) · [Findings](docs/FINDINGS.md)
+
 > Status: in development. See [docs/PROGRESS.md](docs/PROGRESS.md) for what
 > is built, what is measured, and what is left. No benchmark numbers are
 > published yet; every number in this repo will come from a real run.

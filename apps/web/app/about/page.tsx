@@ -47,7 +47,7 @@ function latestAgentBench(): AgentBenchReport | null {
 }
 
 export default function AboutPage() {
-  const demoUrl = process.env.DEMO_URL;
+  const demoUrl = process.env.DEMO_URL || "https://tokenlens-demo.vercel.app";
   const bench = latestAgentBench();
   return (
     <article className="about">

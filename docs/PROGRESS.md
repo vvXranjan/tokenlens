@@ -3,13 +3,13 @@
 Single place for what is built, what is measured, and what is left.
 Update it whenever something changes status. Last updated: **2026-12-02**.
 
-## Overall: ~81%
+## Overall: ~83%
 
 | Part | Weight | Score | Contribution |
 |---|---|---|---|
 | A. Build (product features from the handoff plan) | 50% | 15 / 15 = 100% | 50% |
-| B. Proof (the "10/10" success criteria) | 50% | 5 / 8 = 63% | 31% |
-| **Total** | | | **~81%** |
+| B. Proof (the "10/10" success criteria) | 50% | 5.25 / 8 = 66% | 33% |
+| **Total** | | | **~83%** |
 
 How it is scored: each item is 1 (done), 0.5 (partly done) or 0.25 (only
 prepared, e.g. a draft or a harness with no results yet). Build and proof
@@ -51,7 +51,7 @@ real agent runs, and people.
 | 1 | Tests | ✅ 1 | ~300 tests: 158 web (incl. pglite integration and stream stress), 98 core, 24 Python, 19 end-to-end against the production build |
 | 2 | CI | ✅ 1 | Green on first push (run #1, 42 s): [Actions](https://github.com/vvXranjan/tokenlens/actions) |
 | 3 | README + who it's for | ✅ 1 | `README.md` |
-| 4 | Live demo link | 🟡 0.75 | Own instance live on Vercel. Public `/about` page ready; the read-only demo project (`docs/DEPLOY.md`, "Public demo for recruiters") still needs creating in Vercel |
+| 4 | Live demo link | ✅ 1 | Public read-only demo: https://tokenlens-demo.vercel.app (no sign-in), plus `/about` on both instances |
 | 5 | 60-second video | 🟡 0.25 | Script in `docs/LAUNCH.md`; needs recording with real runs |
 | 6 | Benchmark table with real numbers | 🟡 0.75 | Semantic cache sweep and real-agent benchmark done (`docs/FINDINGS.md`); inference lab (GPU) still to run |
 | 7 | 3–5 real users + feedback | ❌ 0 | Plan + questions in `docs/LAUNCH.md` |
@@ -71,6 +71,7 @@ real agent runs, and people.
 | 2026-12-01 | Week 5: secret detector, RAG eval, inference lab harness; CI, README, deploy guide, demo mode |
 | 2026-12-01 | Public repo github.com/vvXranjan/tokenlens; CI green on first run; Groq-style `x_groq.usage` supported |
 | 2026-12-01 | First real call through TokenLens (Groq, openai/gpt-oss-20b): 78 input, 186 output tokens, 170 of them reasoning (91%) for a 5-word answer; cost $0.000062. Reasoning share added to the dashboard |
+| 2026-12-02 | Public read-only demo live at tokenlens-demo.vercel.app (separate Vercel project, Neon `demo` branch, `DEMO_READONLY=1`) |
 | 2026-12-02 | Real agent benchmark done: 48 smolagents runs on Groq (b2, b3). 95% of input = resent system prompt + tool definitions; 80% of output = reasoning; 27% of runs crashed on provider tool-call rejections; no loops, and blocking hurt, so the loop guard now watches by default; cycle double-count bug fixed. `docs/FINDINGS.md` |
 | 2026-12-01 | Agent benchmark ready: smolagents (real open-source framework) through TokenLens, 12 tasks incl. broken tools, monitor vs enforce, compared with step caps; report + Agent bench page. Found smolagents hides tool calls in chat text; TokenLens now parses it (loop guard sees repeated calls, tool errors count as retries). Groq prices sourced, cached-input rate added. `docs/COMPARISON.md`. Real run pending (needs your Groq key) |
 | 2026-12-01 | Regression pass: end-to-end suite (production build + Postgres wire protocol + fake provider, 19 tests), stream stress tests (~900 random chunkings), live smoke script. Fixed: error logs dropped the database's real reason; added `DATABASE_POOL_MAX`. Public `/about` page for recruiters |
