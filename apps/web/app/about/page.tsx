@@ -1,8 +1,5 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { type AgentBenchReport, parseAgentBenchReport, resentShare } from "../../src/lib/agent-bench";
 import { isDemoReadOnly } from "../../src/lib/auth";
 
 // Public page (no password, no database): what TokenLens is, what it
@@ -23,9 +20,13 @@ const CATCHES = [
   ["RAG check", "For each retrieved chunk: did the answer use it? Unused chunks are tokens paid for nothing."],
 ];
 
+// From docs/FINDINGS.md: 48 graded smolagents runs on Groq gpt-oss-20b (batches b2, b3).
 const FINDINGS = [
-  ["91% of output was hidden reasoning", "Asked for a 5-word answer, openai/gpt-oss-20b on Groq used 169 output tokens; 153 were reasoning. Measured through the live deployment."],
-  ["Semantic caching has no safe threshold here", "On 100 hand-labelled question pairs, look-alike questions score as similar as true repeats. At 0.95 (MiniLM), 11 of 50 repeats were served but 15 of 50 look-alikes got a wrong cached answer. A second model (bge-small) did no better. So the cache ships off by default."],
+  ["95% of input was resent context", "About 95% of every call's input was the same system prompt and tool definitions, sent again on every step. The conversation, tool results and errors were about 5%."],
+  ["80% of output was hidden reasoning", "Reasoning tokens made up about 80% of what the model was billed for producing."],
+  ["27% of runs failed at the provider", "13 of 48 runs ended because Groq rejected the model's own tool call: malformed arguments, a call to a tool that does not exist, or output it could not parse."],
+  ["No run looped, and blocking hurt", "Agents retried a broken tool 3 to 5 times, then answered correctly. Blocking stopped them just before that, so the loop guard now watches by default, and a double-count bug the data exposed is fixed."],
+  ["Semantic caching has no safe threshold here", "On 100 hand-labelled question pairs, look-alike questions score as similar as true repeats. At 0.95 (MiniLM), 11 of 50 repeats were served but 15 of 50 look-alikes got a wrong cached answer. A second model (bge-small) did no better, so the cache ships off by default."],
 ];
 
 const TESTING = [
@@ -36,19 +37,8 @@ const TESTING = [
   "CI runs all of it on every push.",
 ];
 
-// Read at build time (this page is static); scripts/sync-results.mjs copies
-// results/*.json into public/results before every build.
-function latestAgentBench(): AgentBenchReport | null {
-  try {
-    return parseAgentBenchReport(JSON.parse(readFileSync(join(process.cwd(), "public/results/agent-bench.json"), "utf8")));
-  } catch {
-    return null;
-  }
-}
-
 export default function AboutPage() {
   const demoUrl = process.env.DEMO_URL || "https://tokenlens-demo.vercel.app";
-  const bench = latestAgentBench();
   return (
     <article className="about">
       <h1>TokenLens</h1>
@@ -78,27 +68,16 @@ export default function AboutPage() {
       </div>
 
       <h2>What it found</h2>
+      <p className="note">
+        A real open-source agent (smolagents) ran 48 graded support tasks on openai/gpt-oss-20b through TokenLens, some with a broken
+        tool. <a href={`${REPO}/blob/main/docs/FINDINGS.md`}>Full write-up and limits</a>
+      </p>
       {FINDINGS.map(([title, text]) => (
         <div className="leak" key={title}>
           <div className="head">{title}</div>
           <p>{text}</p>
         </div>
       ))}
-
-      {bench && (
-        <>
-          <h2>Measured on a real agent</h2>
-          <p>
-            An open-source agent (smolagents) ran {bench.runs} support tasks on {bench.model} through TokenLens, some with a broken tool.{" "}
-            {resentShare(bench)}% of input tokens were instructions and tool definitions sent again on every call, and{" "}
-            {bench.breakdown.reasoningPercentOfOutput}% of output was reasoning.{" "}
-            {bench.guard.runawayRuns > 0
-              ? `${bench.guard.runawayRuns} runs looped; the loop guard caught ${bench.guard.caught} with ${bench.guard.falseAlarms} false alarm(s).`
-              : `No run looped on this model, and the loop guard raised ${bench.guard.falseAlarms} false alarm(s): an honest negative result, and a reason to tune it.`}{" "}
-            <a href={`${REPO}/blob/main/results/agent-bench-${bench.tag}.md`}>Full results</a>
-          </p>
-        </>
-      )}
 
       <h2>How it compares</h2>
       <p>
