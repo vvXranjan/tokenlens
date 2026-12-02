@@ -317,7 +317,7 @@ describe("a real agent framework (smolagents)", () => {
 describe("pages render with real data", () => {
   it("serves every page", async () => {
     for (const [path, expect] of [
-      ["/", /Cost by agent/],
+      ["/", /Secrets flagged[\s\S]*Cost by agent/],
       ["/incidents", /Incidents/],
       ["/approvals", /Approvals/],
       ["/guardrails", /e2e-steps/],

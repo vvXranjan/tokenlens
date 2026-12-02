@@ -48,7 +48,7 @@ real agent runs, and people.
 
 | # | Criterion | Status | What's needed |
 |---|---|---|---|
-| 1 | Tests | ✅ 1 | ~300 tests: 158 web (incl. pglite integration and stream stress), 98 core, 24 Python, 19 end-to-end against the production build |
+| 1 | Tests | ✅ 1 | 326 tests: 170 web (incl. pglite integration and stream stress), 108 core, 28 Python, 20 end-to-end against the production build (incl. a real smolagents agent) |
 | 2 | CI | ✅ 1 | Green on first push (run #1, 42 s): [Actions](https://github.com/vvXranjan/tokenlens/actions) |
 | 3 | README + who it's for | ✅ 1 | `README.md` |
 | 4 | Live demo link | ✅ 1 | Public read-only demo: https://tokenlens-demo.vercel.app (no sign-in), plus `/about` on both instances |

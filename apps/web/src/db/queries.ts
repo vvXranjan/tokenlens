@@ -29,6 +29,8 @@ export async function overviewTotals() {
         reasoningTokens: reasoningSum,
         outputWithReasoning: outputWithReasoningSum,
         unpriced: unpricedCount,
+        // 429s: the client's retries after a rate limit; not billed, not agent steps.
+        rateLimited: sql<number>`count(*) filter (where ${requests.httpStatus} = 429)`.mapWith(Number),
       })
       .from(requests),
     db.select({ runs: count() }).from(runs),
@@ -36,10 +38,20 @@ export async function overviewTotals() {
       .select({
         incidents: count(),
         loopIncidents: sql<number>`count(*) filter (where ${incidents.type} = 'loop_detected')`.mapWith(Number),
+        // Only incidents where a guardrail refused the call (a flagged secret is not a block).
+        guardrailBlocks: sql<number>`count(*) filter (where ${incidents.type} in ('budget_exceeded', 'step_limit_exceeded', 'tool_denied', 'approval_required'))`.mapWith(Number),
+        secretsFlagged: sql<number>`count(*) filter (where ${incidents.type} = 'secret_detected')`.mapWith(Number),
       })
       .from(incidents),
   ]);
-  return { ...req!, runs: run!.runs, incidents: inc!.incidents, loopIncidents: inc!.loopIncidents };
+  return {
+    ...req!,
+    runs: run!.runs,
+    incidents: inc!.incidents,
+    loopIncidents: inc!.loopIncidents,
+    guardrailBlocks: inc!.guardrailBlocks,
+    secretsFlagged: inc!.secretsFlagged,
+  };
 }
 
 /** Requests and input tokens per UTC day for the last `days` days. */

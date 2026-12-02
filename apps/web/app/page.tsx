@@ -44,8 +44,15 @@ export default async function OverviewPage() {
           value={t.outputWithReasoning > 0 ? formatPercent(t.reasoningTokens / t.outputWithReasoning) : "—"}
         />
         <Tile label="Loop incidents" value={t.loopIncidents.toLocaleString("en-US")} />
-        <Tile label="Guardrail blocks" value={(t.incidents - t.loopIncidents).toLocaleString("en-US")} />
+        <Tile label="Guardrail blocks" value={t.guardrailBlocks.toLocaleString("en-US")} />
+        <Tile label="Secrets flagged" value={t.secretsFlagged.toLocaleString("en-US")} />
       </div>
+      {t.rateLimited > 0 && (
+        <p className="note">
+          Requests include {t.rateLimited.toLocaleString("en-US")} rate-limited (429) responses: the client retried them and the
+          provider did not bill them.
+        </p>
+      )}
       {t.unpriced > 0 && (
         <p className="note">
           {t.unpriced} successful request(s) have no verified price, so their cost counts as $0. Add the model to{" "}

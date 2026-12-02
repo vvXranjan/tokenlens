@@ -59,7 +59,9 @@ provider's key.
 Optional headers: `X-Run-Id` (groups calls into a run), `X-Agent-Name`,
 `X-Step-Id`, `X-TokenLens-Loop-Guard: enforce|monitor|off`,
 `X-TokenLens-Secret-Guard: flag|off`, `X-TokenLens-Semantic-Cache: on`.
-Headers can only relax a guard, never tighten one set by the server.
+The loop-guard header lets a caller choose `enforce` or `monitor` for its own
+calls (the operator's `off` cannot be overridden); the secret-guard header
+can only relax the server's setting.
 
 Blocked calls return a structured error your agent can handle:
 `loop_detected` (422), `budget_exceeded` (402), `step_limit_exceeded`,
@@ -76,8 +78,9 @@ npm run demo:seed      # optional: synthetic demo-* runs, no provider calls
 npm run dev            # http://localhost:3000
 ```
 
-Fill `apps/web/src/proxy/pricing.ts` with verified prices for your models;
-until then costs show as unpriced ($0). Deploying: [docs/DEPLOY.md](docs/DEPLOY.md).
+Prices live in `apps/web/src/proxy/pricing.ts`, each with its source and
+date. Groq's gpt-oss models are filled in; other models show as unpriced
+($0) until you add them. Deploying: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Layout
 
@@ -124,7 +127,7 @@ smolagents on Groq `openai/gpt-oss-20b`, 48 graded runs ([full write-up](docs/FI
 ```bash
 npm test                                            # TypeScript, incl. integration tests on pglite
 npm run build && npm run test:e2e -w apps/web       # production build, end to end (BENCH_PYTHON=python with smolagents for the agent test)
-pytest evals/semantic_cache evals/rag inference-lab -q
+pytest evals/semantic_cache evals/rag inference-lab bench/agents -q
 BASE_URL=https://<app> npm run smoke:live -w apps/web   # a deployed instance
 ```
 

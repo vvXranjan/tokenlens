@@ -156,7 +156,19 @@ describe("dashboard queries against real Postgres", () => {
   it("counts loop incidents separately from guardrail blocks", async () => {
     await writeTrace(trace({ incident: { type: "loop_detected", detail: {} } }));
     await writeTrace(trace({ incident: { type: "tool_denied", detail: { deniedTools: ["shell"] } } }));
-    expect(await overviewTotals()).toMatchObject({ incidents: 2, loopIncidents: 1 });
+    expect(await overviewTotals()).toMatchObject({ incidents: 2, loopIncidents: 1, guardrailBlocks: 1 });
+  });
+
+  it("does not count a flagged secret as a guardrail block", async () => {
+    await writeTrace(trace({ incident: { type: "secret_detected", detail: {} } }));
+    await writeTrace(trace({ incident: { type: "approval_required", detail: {} } }));
+    expect(await overviewTotals()).toMatchObject({ guardrailBlocks: 1, secretsFlagged: 1 });
+  });
+
+  it("counts rate-limited (429) responses separately", async () => {
+    await writeTrace(trace());
+    await writeTrace(trace({ status: "error", httpStatus: 429, priced: false, costMicroUsd: 0, usage: undefined }));
+    expect(await overviewTotals()).toMatchObject({ requests: 2, rateLimited: 1 });
   });
 
   it("stores several incidents on one call and the RAG findings", async () => {
