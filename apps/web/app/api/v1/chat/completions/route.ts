@@ -46,9 +46,11 @@ const handler = createChatCompletionsHandler({
     ? (process.env.SECRET_GUARD as SecretGuardMode)
     : "flag",
   guardrailsFailMode: process.env.GUARDRAILS_FAIL_MODE === "closed" ? "closed" : "open",
+  // Default monitor: agent benchmarks b2/b3 showed blocking stopped agents that
+  // were retrying a failing tool and would have answered correctly.
   loopGuard: (["enforce", "monitor", "off"] as const).includes(process.env.LOOP_GUARD as LoopGuardMode)
     ? (process.env.LOOP_GUARD as LoopGuardMode)
-    : "enforce",
+    : "monitor",
   logError: (message, error) => console.error(`[tokenlens] ${message}:`, describeError(error)),
 });
 

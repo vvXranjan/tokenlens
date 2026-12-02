@@ -78,7 +78,7 @@ if (demo) {
           { role: "tool", tool_call_id: `c${i}`, content: "Error: denied" },
         );
       }
-      const r = await api({ model, messages }, { ...key, "x-run-id": `${runId}-loop`, "x-agent-name": "smoke" });
+      const r = await api({ model, messages }, { ...key, "x-run-id": `${runId}-loop`, "x-agent-name": "smoke", "x-tokenlens-loop-guard": "enforce" });
       expect(r.status === 422, `status ${r.status}`);
     });
     console.log(`Look for run ${runId} on the dashboard.`);

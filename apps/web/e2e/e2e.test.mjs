@@ -147,8 +147,12 @@ describe("loop guard", () => {
         { role: "tool", tool_call_id: `c${i}`, content: "Error: permission denied" },
       );
     }
+    // Default is watch-only: the same loop goes through and is recorded.
+    const watched = await chat(app.url, { model: MODEL, stream: true, messages }, { "x-run-id": `${id}-watch` });
+    assert.equal(watched.status, 200);
+    await watched.text();
     const before = provider.calls.length;
-    const r = await chat(app.url, { model: MODEL, stream: true, messages }, { "x-run-id": id });
+    const r = await chat(app.url, { model: MODEL, stream: true, messages }, { "x-run-id": id, "x-tokenlens-loop-guard": "enforce" });
     assert.equal(r.status, 422);
     assert.equal((await r.json()).error.code, "loop_detected");
     assert.equal(provider.calls.length, before, "provider must not be called");

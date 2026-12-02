@@ -245,8 +245,18 @@ describe("chat completions proxy", () => {
     };
     const looping = { model: "gpt-test", stream: true, messages: stuck() };
 
-    it("blocks a looping run before calling the provider and records why", async () => {
+    it("records but does not block by default (watch-only)", async () => {
       const { POST, deps, traces, runScheduled } = setup();
+      const res = await POST(req(looping));
+      expect(res.status).toBe(200);
+      await res.text();
+      expect(deps.fetch).toHaveBeenCalledOnce();
+      await runScheduled();
+      expect(traces[0]).toMatchObject({ status: "ok", incident: { type: "loop_detected", detail: { mode: "monitor" } } });
+    });
+
+    it("blocks a looping run in enforce mode before calling the provider and records why", async () => {
+      const { POST, deps, traces, runScheduled } = setup({ loopGuard: "enforce" });
       const res = await POST(req(looping, { "x-run-id": "r9" }));
       expect(res.status).toBe(422);
       const body = await res.json();
@@ -275,11 +285,15 @@ describe("chat completions proxy", () => {
       expect(traces[0]!.stopRun).toBeUndefined();
     });
 
-    it("lets a request lower the guard with a header but never raise it", async () => {
-      const lowered = setup();
+    it("lets a caller choose enforce or monitor for its own calls, but never override the operator's off", async () => {
+      const lowered = setup({ loopGuard: "enforce" });
       const res = await lowered.POST(req(looping, { "x-tokenlens-loop-guard": "monitor" }));
       expect(res.status).toBe(200);
       await res.text();
+
+      const opted = setup();
+      const res1 = await opted.POST(req(looping, { "x-tokenlens-loop-guard": "enforce" }));
+      expect(res1.status).toBe(422);
 
       const raised = setup({ loopGuard: "off" });
       const res2 = await raised.POST(req(looping, { "x-tokenlens-loop-guard": "enforce" }));
@@ -393,7 +407,7 @@ describe("chat completions proxy", () => {
 
     it("runs the loop guard before guardrails", async () => {
       const guardrails = vi.fn(allow);
-      const { POST } = setup({ guardrails });
+      const { POST } = setup({ guardrails, loopGuard: "enforce" });
       const messages: unknown[] = [{ role: "user", content: "go" }];
       for (let i = 0; i < 4; i++) {
         messages.push(

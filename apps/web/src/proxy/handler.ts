@@ -39,9 +39,10 @@ export interface ProxyDeps {
   pricing?: Record<string, ModelPrice>;
   /**
    * enforce: block a looping run before it reaches the provider.
-   * monitor: record the incident but let the call through.
-   * off: skip the check. Callers can lower this per request with the
-   * X-TokenLens-Loop-Guard header, never raise it.
+   * monitor (default): record the incident but let the call through.
+   * off: skip the check. A caller can switch between monitor and enforce
+   * for its own calls with the X-TokenLens-Loop-Guard header; "off" set by
+   * the operator cannot be overridden.
    */
   loopGuard?: LoopGuardMode;
   /**
@@ -102,13 +103,16 @@ function secretMode(configured: SecretGuardMode, header: string | null): SecretG
   }
   return configured;
 }
-const GUARD_LEVEL: Record<LoopGuardMode, number> = { off: 0, monitor: 1, enforce: 2 };
 
+/**
+ * The operator's "off" always wins. Otherwise the caller may pick monitor or
+ * enforce for its own calls (blocking only affects the caller itself), or
+ * lower the guard to off.
+ */
 function guardMode(configured: LoopGuardMode, header: string | null): LoopGuardMode {
   const requested = header?.trim().toLowerCase();
-  if (requested === "off" || requested === "monitor" || requested === "enforce") {
-    return GUARD_LEVEL[requested] < GUARD_LEVEL[configured] ? requested : configured;
-  }
+  if (configured === "off") return "off";
+  if (requested === "off" || requested === "monitor" || requested === "enforce") return requested;
   return configured;
 }
 
@@ -201,7 +205,7 @@ export function createChatCompletionsHandler(deps: ProxyDeps) {
     const startedAt = deps.now();
     const observer = new CompletionObserver();
 
-    const mode = guardMode(deps.loopGuard ?? "enforce", request.headers.get("x-tokenlens-loop-guard"));
+    const mode = guardMode(deps.loopGuard ?? "monitor", request.headers.get("x-tokenlens-loop-guard"));
     const verdict =
       mode === "off"
         ? null

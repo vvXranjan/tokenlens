@@ -21,7 +21,7 @@ provider, not to replace an observability platform.
 | Cost tracking | Yes | Yes, by user / custom property | Per call | Yes, per run and per agent |
 | Alerts on cost or errors | Yes (after a threshold is crossed) | Yes | No | No (it blocks instead) |
 | Spend limits that block calls | Not documented | Rate limits by request count or cost, per user or property | Caps on steps and cost inside the SDK | Per-run and per-agent budgets, step limits, approval gate |
-| Stops a looping run mid-run | Not documented | Not documented | Yes, inside the SDK (off by default) | Yes, at the proxy, before the call is sent (on by default) |
+| Stops a looping run mid-run | Not documented | Not documented | Yes, inside the SDK (off by default) | Yes, at the proxy, before the call is sent (opt-in; watch-only by default) |
 | Splits each call's input into system prompt, tool definitions, history, tool output, retries | No (shows the full prompt) | No | No | Yes |
 | Understands frameworks that encode tool calls as text (smolagents) | Via its own integrations | No | n/a | Yes |
 | Secret detection in prompts | Not documented | Prompt-injection and moderation features, not secrets | No | Yes, stores the kind only |

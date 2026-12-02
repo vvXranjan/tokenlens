@@ -64,6 +64,8 @@ async function fakeProvider(_url: string | URL | Request, init?: RequestInit): P
 }
 
 const POST = createChatCompletionsHandler({
+  // The demo shows a blocked loop, so it opts into enforce (the default is watch-only).
+  loopGuard: "enforce",
   fetch: fakeProvider as typeof fetch,
   upstreamBaseUrl: "https://demo.invalid/v1",
   writeTrace,

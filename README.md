@@ -3,8 +3,8 @@
 **For developers running LLM agents who want to see, and cap, where their tokens and money go.**
 
 TokenLens is an OpenAI-compatible proxy plus a dashboard. Point your agent's
-base URL at it and it logs every call, explains token waste, stops loops,
-enforces budgets and tool rules, and checks prompt-cache and RAG behaviour.
+base URL at it and it logs every call, explains token waste, flags loops
+(and can block them), enforces budgets and tool rules, and checks prompt-cache and RAG behaviour.
 Your provider key is forwarded, never stored.
 
 > Status: in development. See [docs/PROGRESS.md](docs/PROGRESS.md) for what
@@ -22,7 +22,10 @@ TokenLens focuses on what is specific to agents:
   the same tool schemas re-sent on every step).
 - **Loop circuit breaker**: deterministic checks (repeated call, cycle,
   near-identical outputs, no progress) on the conversation in each request.
-  A looping run is stopped before the call reaches the provider.
+  By default it records loops; with `LOOP_GUARD=enforce` (or the request
+  header) a looping run is stopped before the call reaches the provider.
+  Default is watch-only because our agent benchmark showed blocking also
+  stopped agents that were retrying a failing tool and then answered.
 - **Guardrails with a human in the loop**: run/agent budgets, step limits,
   tool allow/deny lists, and an approval gate above a spend threshold.
 - **Safe semantic cache**: opt-in only, never for tool calls or per-user
@@ -52,7 +55,7 @@ Any OpenAI-compatible provider works: set `OPENAI_BASE_URL` on the server
 provider's key.
 
 Optional headers: `X-Run-Id` (groups calls into a run), `X-Agent-Name`,
-`X-Step-Id`, `X-TokenLens-Loop-Guard: monitor|off`,
+`X-Step-Id`, `X-TokenLens-Loop-Guard: enforce|monitor|off`,
 `X-TokenLens-Secret-Guard: flag|off`, `X-TokenLens-Semantic-Cache: on`.
 Headers can only relax a guard, never tighten one set by the server.
 

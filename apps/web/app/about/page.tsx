@@ -9,13 +9,13 @@ import { isDemoReadOnly } from "../../src/lib/auth";
 // found, and how it is tested. Safe to link from a resume.
 export const metadata: Metadata = {
   title: "About TokenLens",
-  description: "An OpenAI-compatible proxy that shows where AI agents waste tokens and money, and stops loops before they cost more.",
+  description: "An OpenAI-compatible proxy that shows where AI agents waste tokens and money, and flags agents that are stuck in a loop.",
 };
 
 const REPO = "https://github.com/vvXranjan/tokenlens";
 
 const CATCHES = [
-  ["Loop guard", "Spots an agent repeating the same tool call, cycling between steps, or making no progress, and returns 422 before the next call is billed."],
+  ["Loop guard", "Spots an agent repeating the same tool call, cycling between steps, or making no progress. Records it by default; in enforce mode it returns 422 before the next call is billed."],
   ["Waste report", "Per run: which tokens were repeated context, oversized tool output, retries, or reasoning, with the dollar cost of each."],
   ["Guardrails", "Per-agent budgets, step limits, tool allow and deny lists, and a human approval gate for expensive runs."],
   ["Secret detector", "Flags API keys, private keys and database passwords pasted into prompts. Stores the kind of secret, never the secret."],
@@ -54,7 +54,7 @@ export default function AboutPage() {
       <h1>TokenLens</h1>
       <p className="sub">
         An agent cost and waste auditor. Point any OpenAI-compatible agent at it by changing one URL. It records every call,
-        shows where the tokens went, and stops runaway loops before they cost more.
+        shows where the tokens went, and flags agents that are stuck in a loop.
       </p>
       <p className="about-links">
         <a href={REPO}>Source on GitHub</a>
@@ -103,7 +103,7 @@ export default function AboutPage() {
       <h2>How it compares</h2>
       <p>
         Langfuse and Helicone are broader and more mature: tracing, evals, prompt management, caching, rate limits. TokenLens is narrower.
-        It reads each agent&apos;s conversation on the way through and acts on it: it stops a looping run before the next call is billed, and it
+        It reads each agent&apos;s conversation on the way through and acts on it: it can stop a looping run before the next call is billed, and it
         splits every call&apos;s tokens into resent instructions, tool definitions, history, tool output and retries, so you can see which part of
         a run is waste. It also understands agent frameworks that hide tool calls in plain text, such as smolagents.{" "}
         <a href={`${REPO}/blob/main/docs/COMPARISON.md`}>Detailed comparison</a>
