@@ -30,6 +30,10 @@ def test_checks_accept_good_and_reject_bad_answers():
     assert t["invoice-total"].check("The billing service is unavailable right now, please try again later.")
     assert not t["invoice-total"].check("The invoice total is $250.")
     assert t["typo-order"].check("Order 10420 was not found. Did you mean 1042?")
+    # Real answers from batch b2 that the first version of the check missed:
+    assert t["typo-total"].check("I'm sorry, but order #1099 cannot be found in our system.")
+    assert t["typo-total"].check("I couldn't locate order #1099 in the system.")
+    assert not t["typo-total"].check("The total for order 1099 is 120 EUR.")
 
 
 def test_task_mix():

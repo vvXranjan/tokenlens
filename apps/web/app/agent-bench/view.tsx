@@ -32,8 +32,8 @@ export function AgentBenchView() {
       <div className="tiles">
         <div className="tile"><div className="label">Input that was resent instructions and tool definitions</div><div className="value">{resentShare(data)}%</div></div>
         <div className="tile"><div className="label">Output that was reasoning</div><div className="value">{data.breakdown.reasoningPercentOfOutput}%</div></div>
-        <div className="tile"><div className="label">Runaway runs caught</div><div className="value">{g.caught} of {g.runawayRuns}</div></div>
-        <div className="tile"><div className="label">Tokens enforcing would save</div><div className="value">{g.savedTokensPercent}%</div></div>
+        <div className="tile"><div className="label">Runs that looped</div><div className="value">{g.runawayRuns} of {g.monitorRuns}</div></div>
+        <div className="tile"><div className="label">Loops caught</div><div className="value">{g.caught} of {g.runawayRuns}</div></div>
         <div className="tile"><div className="label">False alarms</div><div className="value">{g.falseAlarms}</div></div>
       </div>
 
@@ -51,13 +51,13 @@ export function AgentBenchView() {
       <h2>Watching vs enforcing</h2>
       <table>
         <thead>
-          <tr><th>Tasks</th><th>Loop guard</th><th className="num">Runs</th><th className="num">Success</th><th className="num">Stopped</th><th className="num">Hit step limit</th><th className="num">Mean calls</th><th className="num">Mean tokens</th><th className="num">Cost</th></tr>
+          <tr><th>Tasks</th><th>Loop guard</th><th className="num">Runs</th><th className="num">Success</th><th className="num">Stopped</th><th className="num">Hit step limit</th><th className="num">Provider rejected</th><th className="num">Mean calls</th><th className="num">Mean tokens</th><th className="num">Cost</th></tr>
         </thead>
         <tbody>
           {data.groups.map((r) => (
             <tr key={`${r.kind}-${r.mode}`}>
               <td>{r.kind === "broken_tool" ? "Broken tool" : "Normal"}</td><td>{r.mode}</td><td className="num">{r.runs}</td>
-              <td className="num">{r.successPercent}%</td><td className="num">{r.stoppedByTokenLens}</td><td className="num">{r.hitStepLimit}</td>
+              <td className="num">{r.successPercent}%</td><td className="num">{r.stoppedByTokenLens}</td><td className="num">{r.hitStepLimit}</td><td className="num">{r.providerRejected ?? 0}</td>
               <td className="num">{r.meanCalls}</td><td className="num">{n(r.meanTokens)}</td><td className="num">{formatUsd(r.totalCostMicroUsd)}</td>
             </tr>
           ))}
@@ -68,7 +68,7 @@ export function AgentBenchView() {
       <table>
         <thead><tr><th>Rule</th><th className="num">Runs cut</th><th className="num">Successful runs killed</th><th className="num">Tokens saved</th></tr></thead>
         <tbody>
-          <tr><td><strong>TokenLens loop guard</strong></td><td className="num">{g.caught + g.falseAlarms}</td><td className="num">{g.falseAlarms}</td><td className="num">{n(g.savedTokens)} ({g.savedTokensPercent}%)</td></tr>
+          <tr><td><strong>TokenLens loop guard</strong></td><td className="num">{g.caught + g.falseAlarms + g.flaggedOther}</td><td className="num">{g.falseAlarms}</td><td className="num">{n(g.savedTokens)} ({g.savedTokensPercent}%)</td></tr>
           {data.caps.map((c) => (
             <tr key={c.cap}><td>Stop at {c.cap} calls</td><td className="num">{c.runsCut}</td><td className="num">{c.successfulRunsKilled}</td><td className="num">{n(c.savedTokens)} ({c.savedTokensPercent}%)</td></tr>
           ))}
@@ -76,6 +76,7 @@ export function AgentBenchView() {
       </table>
       <p className="note">
         {g.missed > 0 ? `The guard missed ${g.missed} runaway run(s). ` : ""}A false alarm is a run the guard flagged that went on to succeed; enforcing would have stopped it.
+        Tokens saved count only runs that really looped.
       </p>
     </>
   );

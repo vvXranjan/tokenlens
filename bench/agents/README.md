@@ -21,6 +21,12 @@ does not exist). The right answer to those is "I can't, because...". Every
 answer is graded by a check; the expected numbers are derived from the
 fixture data and unit-tested (`test_workload.py`).
 
+Grading change, recorded honestly: after batch `b2` the "order not found"
+check was widened to accept "cannot be found" and "couldn't locate", because
+two correct answers had been graded as failures. Re-grade a batch with the
+current checks (no API calls) using `python bench/agents/run_bench.py
+--tag b2 --regrade`; it prints every change.
+
 This is a small, hand-built workload. It shows how one popular framework
 behaves on one model; it is not a general agent benchmark.
 

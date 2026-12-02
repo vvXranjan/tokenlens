@@ -1,3 +1,4 @@
+import { describeError } from "../../../../../src/lib/errors";
 import { after } from "next/server";
 import {
   createChatCompletionsHandler,
@@ -50,15 +51,6 @@ const handler = createChatCompletionsHandler({
     : "enforce",
   logError: (message, error) => console.error(`[tokenlens] ${message}:`, describeError(error)),
 });
-
-// Drizzle wraps driver errors ("Failed query: ...") and keeps the real
-// reason in `cause`; log both so failures are diagnosable. Messages only,
-// never stacks or request bodies.
-function describeError(error: unknown): string {
-  if (!(error instanceof Error)) return String(error);
-  const cause = error.cause instanceof Error ? ` (cause: ${error.cause.message})` : "";
-  return `${error.message.split("\nparams:")[0]}${cause}`;
-}
 
 export async function POST(request: Request): Promise<Response> {
   if (isDemoReadOnly()) {

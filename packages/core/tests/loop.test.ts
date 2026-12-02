@@ -154,3 +154,24 @@ describe("noProgressSignal", () => {
     expect(noProgressSignal(run, C).value).toBe(1);
   });
 });
+
+describe("single-tool retries (agent benchmark b2)", () => {
+  const retry = (n: number) =>
+    Array.from({ length: n }, () => ({ toolName: "get_invoice", argsHash: "a1042", resultHash: "timeout503" }));
+
+  it("does not treat one tool repeated as a cycle, at any period", () => {
+    expect(cycleSignal(retry(3), C).value).toBe(0);
+    expect(cycleSignal(retry(4), C).value).toBe(0); // b3 showed "get_invoice → get_invoice" ×2
+  });
+
+  it("lets an agent retry a failing tool 3 times without tripping", () => {
+    expect(detectLoop(retry(3)).tripped).toBe(false);
+  });
+
+  it("still trips on the 4th identical call", () => {
+    const v = detectLoop(retry(4));
+    expect(v.tripped).toBe(true);
+    expect(v.signals.find((s) => s.type === "repeated_call")!.ratio).toBe(1);
+  });
+});
+

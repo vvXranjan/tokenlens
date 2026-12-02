@@ -29,11 +29,21 @@ from smolagents import OpenAIServerModel, ToolCallingAgent, tool
 import workload
 
 AGENT_NAME = "smolagents-support"
+# The provider refused the model's own output: malformed or invented tool calls,
+# unparseable generations (Groq returns 400 with code tool_use_failed and similar).
+PROVIDER_REJECTED = re.compile(
+    r"tool_use_failed|Failed to parse tool call|Failed to call a function|Tool choice is (required|none)"
+    r"|Tool call validation failed|Parsing failed\. The model generated output|failed_generation"
+)
 
 
-def build_agent(base_url: str, api_key: str, model: str, run_id: str, mode: str, max_steps: int) -> ToolCallingAgent:
+def build_agent(base_url: str, api_key: str, model: str, run_id: str, mode: str, max_steps: int, tool_choice: str) -> ToolCallingAgent:
     llm = OpenAIServerModel(
         model_id=model,
+        # smolagents asks for tool_choice="required" by default. Groq's handling of
+        # "required" for gpt-oss models is unreliable (400 tool_use_failed), so the
+        # benchmark defaults to "auto"; smolagents still parses text answers.
+        tool_choice=tool_choice,
         api_base=base_url,
         api_key=api_key,
         client_kwargs={
@@ -50,9 +60,9 @@ def build_agent(base_url: str, api_key: str, model: str, run_id: str, mode: str,
 
 def run_one(args, task: workload.Task, mode: str, rep: int) -> dict:
     run_id = f"bench-{args.tag}-{task.id}-{mode}-{rep}"
-    agent = build_agent(args.base_url, args.api_key, args.model, run_id, mode, args.max_steps)
+    agent = build_agent(args.base_url, args.api_key, args.model, run_id, mode, args.max_steps, args.tool_choice)
     started = time.time()
-    out = {"run_id": run_id, "task": task.id, "kind": task.kind, "mode": mode, "rep": rep, "model": args.model}
+    out = {"run_id": run_id, "task": task.id, "kind": task.kind, "mode": mode, "rep": rep, "model": args.model, "tool_choice": args.tool_choice}
     try:
         result = agent.run(task.prompt, return_full_result=True)
         answer = str(result.output)
@@ -64,10 +74,35 @@ def run_one(args, task: workload.Task, mode: str, rep: int) -> dict:
         )
     except Exception as e:  # noqa: BLE001 - a benchmark must record every way a run ends
         text = f"{type(e).__name__}: {e}"
-        stopped = bool(re.search(r"loop_detected|TokenLens stopped this run", text))
-        out.update(ended="stopped_by_tokenlens" if stopped else "error", answer=None, success=False, error=None if stopped else text[:300])
+        if re.search(r"loop_detected|TokenLens stopped this run", text):
+            ended = "stopped_by_tokenlens"
+        elif PROVIDER_REJECTED.search(text):
+            # The provider rejected the model's own tool call (a known Groq + gpt-oss
+            # issue). A real agent failure: recorded, not retried.
+            ended = "provider_rejected"
+        else:
+            ended = "error"  # infrastructure (TokenLens down, network): retried on the next run
+        out.update(ended=ended, answer=None, success=False, error=None if ended == "stopped_by_tokenlens" else text[:300])
     out["seconds"] = round(time.time() - started, 1)
     return out
+
+
+def regrade(path: Path) -> int:
+    """Applies the current task checks to stored answers. Prints every change."""
+    checks = {t.id: t.check for t in workload.TASKS}
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    changed = 0
+    for r in rows:
+        if r["ended"] != "answered" or r.get("answer") is None:
+            continue
+        now = bool(checks[r["task"]](r["answer"]))
+        if now != r["success"]:
+            print(f"{r['run_id']}: {r['success']} -> {now}")
+            r["success"] = now
+            changed += 1
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    print(f"Re-graded {len(rows)} runs, {changed} changed.")
+    return 0
 
 
 def main(argv=None) -> int:
@@ -79,9 +114,13 @@ def main(argv=None) -> int:
     p.add_argument("--modes", default="monitor,enforce")
     p.add_argument("--max-steps", type=int, default=20, help="the agent's own step limit (smolagents default: 20)")
     p.add_argument("--tasks", default="", help="comma-separated task ids (default: all)")
+    p.add_argument("--regrade", action="store_true", help="re-grade stored answers with the current checks, then exit (no API calls)")
+    p.add_argument("--tool-choice", default="auto", choices=["auto", "required"], help="sent to the provider (smolagents' own default is required)")
     args = p.parse_args(argv)
     if not re.fullmatch(r"[a-z0-9-]+", args.tag):
         p.error("--tag: lowercase letters, digits and dashes only")
+    if args.regrade:
+        return regrade(Path(__file__).parent / "out" / f"{args.tag}.jsonl")
     args.api_key = os.environ.get("GROQ_API_KEY") or os.environ.get("OPENAI_API_KEY")
     if not args.api_key:
         p.error("set GROQ_API_KEY (or OPENAI_API_KEY) in the environment")
@@ -91,8 +130,20 @@ def main(argv=None) -> int:
     path = Path(__file__).parent / "out" / f"{args.tag}.jsonl"
     path.parent.mkdir(exist_ok=True)
     done = set()
-    if path.exists():  # resumable: skip runs already recorded
-        done = {json.loads(line)["run_id"] for line in path.read_text().splitlines() if line.strip()}
+    if path.exists():
+        # Resumable: skip runs already recorded, but retry ones that failed for
+        # infrastructure reasons (TokenLens down, network). Drop those lines so
+        # the report only sees each run once.
+        rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+        for r in rows:
+            if r["ended"] == "error" and PROVIDER_REJECTED.search(r.get("error") or ""):
+                r["ended"] = "provider_rejected"
+        kept = [r for r in rows if r["ended"] != "error"]
+        if len(kept) != len(rows) or any(r["ended"] == "provider_rejected" for r in kept):
+            path.write_text("".join(json.dumps(r) + "\n" for r in kept))
+            if len(rows) != len(kept):
+                print(f"Retrying {len(rows) - len(kept)} run(s) that ended in an error.")
+        done = {r["run_id"] for r in kept}
 
     total = len(tasks) * len(modes) * args.repeats
     n = 0

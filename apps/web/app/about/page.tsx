@@ -91,9 +91,10 @@ export default function AboutPage() {
           <p>
             An open-source agent (smolagents) ran {bench.runs} support tasks on {bench.model} through TokenLens, some with a broken tool.{" "}
             {resentShare(bench)}% of input tokens were instructions and tool definitions sent again on every call, and{" "}
-            {bench.breakdown.reasoningPercentOfOutput}% of output was reasoning. The loop guard caught {bench.guard.caught} of{" "}
-            {bench.guard.runawayRuns} runaway runs with {bench.guard.falseAlarms} false alarm{bench.guard.falseAlarms === 1 ? "" : "s"}; enforcing
-            it would have cut {bench.guard.savedTokensPercent}% of tokens.{" "}
+            {bench.breakdown.reasoningPercentOfOutput}% of output was reasoning.{" "}
+            {bench.guard.runawayRuns > 0
+              ? `${bench.guard.runawayRuns} runs looped; the loop guard caught ${bench.guard.caught} with ${bench.guard.falseAlarms} false alarm(s).`
+              : `No run looped on this model, and the loop guard raised ${bench.guard.falseAlarms} false alarm(s): an honest negative result, and a reason to tune it.`}{" "}
             <a href={`${REPO}/blob/main/results/agent-bench-${bench.tag}.md`}>Full results</a>
           </p>
         </>

@@ -1,3 +1,4 @@
+import { describeError } from "../lib/errors";
 import { asc, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { getDb } from "./client";
 import { incidents, requests, runs, tokenSegments } from "./schema";
@@ -163,7 +164,7 @@ export async function tryQuery<T>(fn: () => Promise<T>): Promise<{ data: T } | {
   try {
     return { data: await fn() };
   } catch (e) {
-    console.error("[tokenlens] dashboard query failed:", e instanceof Error ? e.message : e);
+    console.error("[tokenlens] dashboard query failed:", describeError(e));
     return { error: "Could not read from the database. Check DATABASE_URL and that migrations have run." };
   }
 }

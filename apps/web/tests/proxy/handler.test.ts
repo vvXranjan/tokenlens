@@ -251,7 +251,8 @@ describe("chat completions proxy", () => {
       expect(res.status).toBe(422);
       const body = await res.json();
       expect(body.error.code).toBe("loop_detected");
-      expect(body.error.loop.signals.map((s: { type: string }) => s.type)).toContain("cycle");
+      // One tool repeated is a retry streak (repeated_call), not a cycle.
+      expect(body.error.loop.signals.map((s: { type: string }) => s.type)).toContain("repeated_call");
       expect(deps.fetch).not.toHaveBeenCalled();
       await runScheduled();
       expect(traces[0]).toMatchObject({

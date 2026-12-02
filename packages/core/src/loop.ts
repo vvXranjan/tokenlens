@@ -119,17 +119,23 @@ export function repeatedCallSignal(steps: AgentStep[], c: LoopConfig): LoopSigna
 }
 
 /**
- * Looks for the end of the run being the same block of 1..maxCyclePeriod
- * steps (tool, args and result all equal) repeated back to back.
- * Reports the period with the most repeats.
+ * Looks for the end of the run being the same block of 2..maxCyclePeriod
+ * steps (tool, args and result all equal) repeated back to back, e.g.
+ * search → read → search → read. Reports the period with the most repeats.
+ *
+ * Period 1 (one call repeated) is left to repeatedCallSignal. Counting it
+ * here too made a lower limit win: in agent benchmark b2, an agent retrying
+ * a timed-out tool 3 times and then correctly giving up was flagged.
  */
 export function cycleSignal(steps: AgentStep[], c: LoopConfig): LoopSignal {
   const keys = steps.map(stateKey);
   let bestRepeats = 0;
   let bestPattern: string | null = null;
-  for (let p = 1; p <= c.maxCyclePeriod && p <= keys.length; p++) {
+  for (let p = 2; p <= c.maxCyclePeriod && p <= keys.length; p++) {
     const block = keys.slice(-p);
     if (block.some((k) => k === null)) continue;
+    // A block of one step repeated (A → A) is a retry streak, not a cycle.
+    if (block.every((k) => k === block[0])) continue;
     let repeats = 1;
     for (let end = keys.length - p; end - p >= 0; end -= p) {
       const prev = keys.slice(end - p, end);

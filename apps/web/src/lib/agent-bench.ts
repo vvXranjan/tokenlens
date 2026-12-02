@@ -8,7 +8,8 @@ export interface BenchOutcome {
   mode: "monitor" | "enforce";
   rep: number;
   model: string;
-  ended: "answered" | "max_steps" | "stopped_by_tokenlens" | "error";
+  /** provider_rejected: the provider refused the model's own tool call (e.g. Groq tool_use_failed). */
+  ended: "answered" | "max_steps" | "stopped_by_tokenlens" | "provider_rejected" | "error";
   success: boolean;
 }
 
@@ -62,6 +63,7 @@ export function groupSummary(runs: BenchRun[]) {
         successPercent: pct(rs.filter((r) => r.success).length, rs.length),
         stoppedByTokenLens: rs.filter((r) => r.ended === "stopped_by_tokenlens").length,
         hitStepLimit: rs.filter((r) => r.ended === "max_steps").length,
+        providerRejected: rs.filter((r) => r.ended === "provider_rejected").length,
         meanCalls: Math.round((10 * sum(rs.map((r) => r.calls.length))) / rs.length) / 10,
         meanTokens: Math.round(sum(rs.map((r) => sum(r.calls.map(tokensOf)))) / rs.length),
         totalCostMicroUsd: sum(rs.map((r) => sum(r.calls.map((c) => c.costMicroUsd)))),
@@ -73,39 +75,54 @@ export function groupSummary(runs: BenchRun[]) {
 /**
  * Monitor runs ran to completion with the guard only watching, so for each
  * one we know exactly what enforcing would have cut: every call from the
- * first flagged one on. Same run, no sampling noise.
+ * first flagged one on. Same run, no sampling noise. Strict labels:
+ * - caught: flagged, and the run did loop (ran to the agent's step limit)
+ * - falseAlarm: flagged, and the run went on to succeed
+ * - flaggedOther: flagged, and the run failed for another reason (no credit)
+ * - missed: ran to the step limit without being flagged
+ * Only tokens cut from caught runs count as saved; tokens cut from false
+ * alarms are reported as the cost of killing good runs.
  */
 export function loopGuardCounterfactual(runs: BenchRun[]) {
   const monitor = runs.filter((r) => r.mode === "monitor");
   let caught = 0;
   let falseAlarms = 0;
+  let flaggedOther = 0;
   let missed = 0;
   let savedTokens = 0;
   let savedCost = 0;
+  let tokensCutFromGoodRuns = 0;
   const totalTokens = sum(monitor.map((r) => sum(r.calls.map(tokensOf))));
   const totalCost = sum(monitor.map((r) => sum(r.calls.map((c) => c.costMicroUsd))));
   for (const r of monitor) {
+    const looped = r.ended === "max_steps";
     const at = r.calls.findIndex((c) => c.loopFlagged);
     if (at === -1) {
-      if (r.ended === "max_steps") missed++;
+      if (looped) missed++;
       continue;
     }
-    if (r.success) falseAlarms++;
-    else caught++;
     const cut = r.calls.slice(at);
-    savedTokens += sum(cut.map(tokensOf));
-    savedCost += sum(cut.map((c) => c.costMicroUsd));
+    if (looped) {
+      caught++;
+      savedTokens += sum(cut.map(tokensOf));
+      savedCost += sum(cut.map((c) => c.costMicroUsd));
+    } else if (r.success) {
+      falseAlarms++;
+      tokensCutFromGoodRuns += sum(cut.map(tokensOf));
+    } else flaggedOther++;
   }
   return {
     monitorRuns: monitor.length,
     runawayRuns: monitor.filter((r) => r.ended === "max_steps").length,
     caught,
     falseAlarms,
+    flaggedOther,
     missed,
     savedTokens,
     savedTokensPercent: pct(savedTokens, totalTokens),
     savedCostMicroUsd: savedCost,
     savedCostPercent: pct(savedCost, totalCost),
+    tokensCutFromGoodRuns,
   };
 }
 
@@ -147,15 +164,15 @@ export function renderMarkdown(report: {
     `Reasoning was ${report.breakdown.reasoningPercentOfOutput}% of output tokens.`,
     "",
     "### Monitor vs enforce",
-    "| Tasks | Mode | Runs | Success | Stopped by TokenLens | Hit step limit | Mean calls | Mean tokens | Cost |",
-    "|---|---|---:|---:|---:|---:|---:|---:|---:|",
+    "| Tasks | Mode | Runs | Success | Stopped by TokenLens | Hit step limit | Provider rejected tool call | Mean calls | Mean tokens | Cost |",
+    "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ...report.groups.map(
       (r) =>
-        `| ${r.kind} | ${r.mode} | ${r.runs} | ${r.successPercent}% | ${r.stoppedByTokenLens} | ${r.hitStepLimit} | ${r.meanCalls} | ${r.meanTokens.toLocaleString("en-US")} | ${usd(r.totalCostMicroUsd)} |`,
+        `| ${r.kind} | ${r.mode} | ${r.runs} | ${r.successPercent}% | ${r.stoppedByTokenLens} | ${r.hitStepLimit} | ${r.providerRejected} | ${r.meanCalls} | ${r.meanTokens.toLocaleString("en-US")} | ${usd(r.totalCostMicroUsd)} |`,
     ),
     "",
     "### Loop guard on the monitor runs (what enforcing would have cut)",
-    `${g.runawayRuns} of ${g.monitorRuns} runs ran to the agent's step limit. The guard flagged ${g.caught} failing runs and ${g.falseAlarms} runs that went on to succeed (false alarms); it missed ${g.missed} runaway runs. Enforcing would have saved ${g.savedTokens.toLocaleString("en-US")} tokens (${g.savedTokensPercent}%) and ${usd(g.savedCostMicroUsd)} (${g.savedCostPercent}%).`,
+    `${g.runawayRuns} of ${g.monitorRuns} runs looped until the agent's step limit. The guard caught ${g.caught} of them and missed ${g.missed}. It also flagged ${g.falseAlarms} run(s) that went on to succeed (false alarms; enforcing would have killed them, cutting ${g.tokensCutFromGoodRuns.toLocaleString("en-US")} tokens of useful work) and ${g.flaggedOther} run(s) that failed for other reasons. Tokens saved on runaway runs: ${g.savedTokens.toLocaleString("en-US")} (${g.savedTokensPercent}%), ${usd(g.savedCostMicroUsd)}.`,
     "",
     "### Compared with a fixed step cap (same runs)",
     "| Step cap | Runs cut | Successful runs killed | Tokens saved |",

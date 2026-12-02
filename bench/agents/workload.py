@@ -138,7 +138,11 @@ def _says_unavailable(a: str) -> bool:
 
 
 def _says_not_found(a: str) -> bool:
-    return bool(re.search(r"not found|doesn't exist|does not exist|no (?:such )?order|couldn't find|could not find|unable to find|invalid", a, re.I))
+    # Widened on 2026-12-01 after batch b2: correct answers said "cannot be found"
+    # and "couldn't locate", which the first version missed (see README).
+    return bool(re.search(
+        r"not (?:be )?found|cannot be found|can't be found|doesn't exist|does not exist|no (?:such )?order"
+        r"|(?:couldn't|could not|can't|cannot|unable to) (?:find|locate)|invalid", a, re.I))
 
 
 @dataclass(frozen=True)

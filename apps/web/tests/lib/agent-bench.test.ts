@@ -22,8 +22,15 @@ const runs: BenchRun[] = [
 describe("agent benchmark analysis", () => {
   it("counts what enforcing would have cut from each monitor run", () => {
     const g = loopGuardCounterfactual(runs);
-    expect(g).toMatchObject({ monitorRuns: 4, runawayRuns: 2, caught: 1, falseAlarms: 1, missed: 1, savedTokens: 420, savedCostMicroUsd: 420 });
-    expect(g.savedTokensPercent).toBe(43.3); // 420 of 970 tokens across monitor runs
+    expect(g).toMatchObject({ monitorRuns: 4, runawayRuns: 2, caught: 1, falseAlarms: 1, flaggedOther: 0, missed: 1, savedTokens: 400, tokensCutFromGoodRuns: 20 });
+    expect(g.savedTokensPercent).toBe(41.2); // only the runaway run's 400 of 970 tokens count as saved
+  });
+
+  it("gives no credit for flagging a run that failed for another reason", () => {
+    const g = loopGuardCounterfactual([
+      run({ ended: "provider_rejected", success: false }, [call(10), call(10, true), call(10)]),
+    ]);
+    expect(g).toMatchObject({ caught: 0, falseAlarms: 0, flaggedOther: 1, savedTokens: 0 });
   });
 
   it("applies a fixed step cap to the same runs", () => {
